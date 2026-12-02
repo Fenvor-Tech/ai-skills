@@ -124,7 +124,7 @@ O instalador em uma linha já roda este comando. Use-o de novo para mudar o que 
    - `claude` → `~/.claude/skills` (Claude Code), mais os 5 subagentes do Impeccable em `~/.claude/agents`
    - `agents` → `~/.agents/skills` (Codex, Cursor, OpenCode, Gemini CLI, Copilot). O Impeccable ganha aqui a build própria desse formato.
 
-Se houver qualquer erro na verificação, nada é instalado.
+Se alguma skill tiver problema (frontmatter, link quebrado, arquivo faltando), nada é instalado. Os testes próprios de cada autor são diferentes: se falharem no seu sistema, aparece um aviso e as skills são instaladas mesmo assim. Com `--apenas-verificar`, essas falhas também contam como erro.
 
 | Opção | Efeito |
 |---|---|
@@ -135,7 +135,7 @@ Se houver qualquer erro na verificação, nada é instalado.
 | `--modo=link` (padrão) | Cria links para o banco, então um `ia-skills atualizar` atualiza todas as instalações. **Não mova a pasta do banco depois disso.** |
 | `--modo=copia` | Faz cópias independentes |
 | `--forcar` | Substitui uma skill de mesmo nome que não veio do banco. A original é guardada em `~/.ia-skills/backup/` |
-| `--apenas-verificar` | Só verifica, não instala nada |
+| `--apenas-verificar` | Só verifica, não instala nada. Aqui os testes dos autores também contam como erro |
 | `--oficial` | No fim, mostra os instaladores oficiais que adicionam hooks |
 | `--remover` | Desinstala tudo o que o banco instalou. Usa o registro em `~/.ia-skills/instalado.txt` |
 

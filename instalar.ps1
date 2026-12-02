@@ -50,7 +50,10 @@
       if ($local) { Write-Host "  Usando o arquivo $url"; Copy-Item -LiteralPath $url -Destination $zip }
       else { Write-Host "  Baixando $url"; Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip }
       $x = Join-Path $tmp 'x'
-      Expand-Archive -LiteralPath $zip -DestinationPath $x -Force
+      # .NET direto, não Expand-Archive: aberto de dentro do PowerShell 7, o 5.1 carrega
+      # o módulo de .zip do 7 e falha ("Cannot find an overload for ExtractToDirectory").
+      Add-Type -AssemblyName System.IO.Compression.FileSystem
+      [IO.Compression.ZipFile]::ExtractToDirectory($zip, $x)
       $novo = Get-ChildItem -LiteralPath $x -Directory | Select-Object -First 1
       if (-not $novo -or -not (Test-Path -LiteralPath (Join-Path (Join-Path $novo.FullName 'bin') 'ia-skills.ps1'))) { throw 'o arquivo baixado não é o banco de skills' }
       if (Test-Path -LiteralPath $destino) {
@@ -72,7 +75,9 @@
   New-Item -ItemType Directory -Force -Path $bin | Out-Null
   $script = Join-Path (Join-Path $destino 'bin') 'ia-skills.ps1'
   if ($ehWindows) {
-    $cmd = "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"$script`" %*`r`n"
+    # PSModulePath vazio: chamado de um terminal PowerShell 7, o 5.1 herdaria as pastas de
+    # módulos do 7 e carregaria módulos incompatíveis. Vazio, ele usa as próprias.
+    $cmd = "@echo off`r`nsetlocal`r`nset `"PSModulePath=`"`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"$script`" %*`r`n"
     [IO.File]::WriteAllText((Join-Path $bin 'ia-skills.cmd'), $cmd, (New-Object System.Text.ASCIIEncoding))
     # 3. PATH do usuário (não precisa de administrador)
     $atual = [Environment]::GetEnvironmentVariable('Path', 'User')

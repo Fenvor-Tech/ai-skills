@@ -76,6 +76,9 @@ try {
   Checar '36 skills em .claude\skills' { (Contar $skillsClaude) -eq 36 }
   Checar '36 skills em .agents\skills' { (Contar $skillsAgents) -eq 36 }
   Checar 'verificação concluída' { (Get-Content -Raw (Join-Path $T 'log-instalar.txt')) -match 'verificadas' }
+  # Mostra o log se algo falhou ou se testes de algum autor não passam neste sistema.
+  $log = Get-Content -Raw (Join-Path $T 'log-instalar.txt')
+  if ($script:Falhas -or $log -match 'falharam neste sistema') { Write-Host '  --- log da instalação'; Write-Host $log }
 
   Passo '2. iniciar dentro de um projeto'
   $proj = Join-Path $T 'proj'; New-Item -ItemType Directory -Force -Path $proj | Out-Null
@@ -107,6 +110,7 @@ try {
   Passo '5. atualizar'
   $c = Rodar 'log-atualizar.txt' $Ia atualizar
   if ($c) { Get-Content (Join-Path $T 'log-atualizar.txt') }
+  Checar 'atualizar sem erro' { $c -eq 0 }
   Checar 'reinstala com as mesmas opções' { (Contar $skillsClaude) -eq 7 }
 
   Passo '6. remover'

@@ -30,7 +30,7 @@ Verifica cada skill do banco e instala para os agentes da máquina.
 EOF
 }
 
-AGENTES=""; PACOTES=""; SKILLS_FILTRO=""; EXTRAS_ON=0; MODO=link; FORCAR=0; SO_VERIFICAR=0; OFICIAL=0; REMOVER=0
+AGENTES=""; PACOTES=""; SKILLS_FILTRO=""; EXTRAS_ON=0; MODO=link; FORCAR=0; SO_VERIFICAR=0; ESTRITO=0; OFICIAL=0; REMOVER=0
 for arg in "$@"; do
   case "$arg" in
     --agentes=*) AGENTES="${arg#*=}" ;;
@@ -39,7 +39,7 @@ for arg in "$@"; do
     --extras) EXTRAS_ON=1 ;;
     --modo=link|--modo=copia) MODO="${arg#*=}" ;;
     --forcar) FORCAR=1 ;;
-    --apenas-verificar) SO_VERIFICAR=1 ;;
+    --apenas-verificar) SO_VERIFICAR=1; ESTRITO=1 ;;
     --oficial) OFICIAL=1 ;;
     --remover) REMOVER=1 ;;
     -h|--help) ajuda; exit 0 ;;

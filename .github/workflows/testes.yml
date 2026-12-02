@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Sintaxe
         run: for f in instalar.sh bin/ia-skills comandos/* lib/comum.sh testes/fumaca.sh; do bash -n "$f"; done
+      - name: Verificação completa (testes dos autores contam como erro)
+        run: /bin/bash bin/ia-skills instalar --apenas-verificar
       - name: Teste de fumaça
         run: /bin/bash testes/fumaca.sh
 

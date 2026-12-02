@@ -38,6 +38,10 @@ checar "PATH no arquivo do shell" grep -qF '# >>> ia-skills >>>' "$HOME/.bashrc"
 checar "36 skills em ~/.claude/skills" test "$(contar "$HOME/.claude/skills")" -eq 36
 checar "36 skills em ~/.agents/skills" test "$(contar "$HOME/.agents/skills")" -eq 36
 checar "verificação concluída" grep -q 'verificadas' "$T/log-instalar.txt"
+# Mostra o log se algo falhou ou se testes de algum autor não passam neste sistema.
+if [ "$FALHAS" -gt 0 ] || grep -q 'falharam neste sistema' "$T/log-instalar.txt"; then
+  echo "  --- log da instalação"; cat "$T/log-instalar.txt"
+fi
 
 passo "2. iniciar dentro de um projeto"
 mkdir -p "$T/proj" && cd "$T/proj"

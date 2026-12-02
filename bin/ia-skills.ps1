@@ -109,7 +109,9 @@ function Verificar-Skill($dir) {
 }
 
 # EXIGE, NODE_TESTE e DICA do pacote.conf. Devolve linhas com prefixo, como no bash.
-function Verificar-Extra($id) {
+# Os testes do próprio autor (NODE_TESTE) checam o código dele, não a cópia no banco.
+# Se falham neste sistema, viram aviso; com --apenas-verificar contam como erro.
+function Verificar-Extra($id, [bool]$estrito) {
   $dir = Juntar $PacotesDir $id
   $res = @()
   foreach ($e in @(Conf $id 'EXIGE')) { if (-not (Test-Path -LiteralPath (Juntar $dir $e))) { $res += "FALHA:arquivo ausente: $e" } }
@@ -131,7 +133,8 @@ function Verificar-Extra($id) {
         } finally { Pop-Location }
         if ($codigo -eq 0) { $res += "OK:$($partes[0])" }
         else {
-          $res += "FALHA:$($partes[0])"
+          if ($estrito) { $res += "FALHA:$($partes[0])" }
+          else { $res += "AVISO:testes do autor falharam neste sistema: $($partes[0]). As skills são instaladas mesmo assim; os scripts auxiliares podem não funcionar aqui" }
           $res += @(($saida -split "`r?`n") | Select-Object -Last 12 | ForEach-Object { "DET:$_" })
         }
       }
@@ -331,7 +334,7 @@ Uso: ia-skills instalar [opções]
     }
     Ok "$boas/$($skills.Count) skill(s) com frontmatter e links válidos"
     if ($filtro.Count) { continue }
-    foreach ($l in (Verificar-Extra $id)) {
+    foreach ($l in (Verificar-Extra $id ([bool]$o.'apenas-verificar'))) {
       $tipo, $txt = $l -split ':', 2
       switch ($tipo) {
         'OK' { Ok $txt } 'FALHA' { Falha $txt; $erros++ } 'DET' { Write-Host "      $txt" -ForegroundColor DarkGray }

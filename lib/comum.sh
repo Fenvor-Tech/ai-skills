@@ -135,6 +135,9 @@ verificar_skill() {
 
 # Verificação extra declarada no pacote.conf (EXIGE, NODE_TESTE, DICA).
 # Imprime linhas com prefixo OK:, FALHA:, DET:, AVISO: ou DICA:.
+# Os testes do próprio autor (NODE_TESTE) checam o código dele, não a cópia no banco.
+# Se falham neste sistema, viram aviso; com ESTRITO=1 (ia-skills instalar
+# --apenas-verificar, usado por quem mantém o banco) contam como erro.
 verificar_extra_pacote() {
   local id="$1" dir="$PACOTES_DIR/$1" linha desc args saida falhou=0 testes
   while IFS= read -r linha; do
@@ -151,7 +154,12 @@ verificar_extra_pacote() {
         if saida="$(cd "$dir" && node $args </dev/null 2>&1)"; then
           echo "OK:$desc"
         else
-          echo "FALHA:$desc"; echo "$saida" | tail -n 12 | sed 's/^/DET:/'; falhou=1
+          if [ "${ESTRITO:-0}" = 1 ]; then
+            echo "FALHA:$desc"; falhou=1
+          else
+            echo "AVISO:testes do autor falharam neste sistema: $desc. As skills são instaladas mesmo assim; os scripts auxiliares podem não funcionar aqui"
+          fi
+          echo "$saida" | tail -n 12 | sed 's/^/DET:/'
         fi
       done <<< "$testes"
     else
