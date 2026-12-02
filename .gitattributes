@@ -1,0 +1,7 @@
+# Scripts bash precisam de LF mesmo se alguém editar no Windows.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.jpg binary
+*.png binary
+*.webp binary
+*.ico binary

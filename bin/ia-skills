@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# ia-skills — comando único do banco de skills (Linux e macOS).
+# O instalar.sh põe um link para este arquivo em ~/.ia-skills/bin, que entra no PATH.
+# Num clone do repositório: bin/ia-skills <comando>.
+# No Windows, o mesmo comando é o ia-skills.ps1 (chamado por ia-skills.cmd).
+set -eo pipefail
+
+# Acha a pasta real deste script, mesmo chamado por um link (sem readlink -f).
+eu="${BASH_SOURCE[0]}"
+while [ -L "$eu" ]; do
+  d="$(cd -P "$(dirname "$eu")" && pwd)"; eu="$(readlink "$eu")"
+  case "$eu" in /*) ;; *) eu="$d/$eu" ;; esac
+done
+source "$(cd -P "$(dirname "$eu")/.." && pwd)/lib/comum.sh"   # define BANCO (a raiz do repositório)
+
+ajuda() {
+  cat <<EOF
+${C_NEG}Uso:${C_RESET} ia-skills <comando> [opções]
+
+  ${C_CIANO}iniciar${C_RESET} [projeto]     prepara o projeto; sem caminho, usa a pasta atual
+  ${C_CIANO}info${C_RESET} [pacote|skill]   comandos e prompts de cada skill
+  ${C_CIANO}atualizar${C_RESET}             baixa a versão nova do banco e reinstala com as mesmas opções
+  ${C_CIANO}instalar${C_RESET} [opções]     verifica e instala as skills de novo (ex.: --pacotes=ponytail)
+  ${C_CIANO}remover${C_RESET}               desinstala as skills e este comando
+  ${C_CIANO}sincronizar${C_RESET} [pacote]  (quem mantém o banco) busca dos repositórios originais
+
+Cada comando aceita --help. Banco em: $BANCO
+EOF
+}
+
+# Tira o bloco do PATH que o instalar.sh pôs nos arquivos de configuração do shell.
+remover_path() {
+  local f tmp
+  for f in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile"; do
+    [ -f "$f" ] && grep -qF '# >>> ia-skills >>>' "$f" || continue
+    tmp="$(mktemp)"
+    awk '/# >>> ia-skills >>>/{p=1; next} /# <<< ia-skills <<</{p=0; next} !p' "$f" > "$tmp"
+    cat "$tmp" > "$f"; rm -f "$tmp"
+    ok "PATH: linha removida de $f"
+  done
+}
+
+cmd="${1:-ajuda}"
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+  instalar|instalarskills) exec "$BANCO/comandos/instalar" "$@" ;;
+  iniciar|info|sincronizar) exec "$BANCO/comandos/$cmd" "$@" ;;
+
+  atualizar)
+    # Roda o próprio instalador numa cópia temporária (ele substitui esta pasta).
+    tmp="$(mktemp)"
+    cp "$BANCO/instalar.sh" "$tmp"
+    IA_SKILLS_DIR="$BANCO" bash "$tmp" "$@"; rc=$?
+    rm -f "$tmp"; exit $rc
+    ;;
+
+  remover)
+    "$BANCO/comandos/instalar" --remover
+    if [ -L "$ESTADO_DIR/bin/ia-skills" ]; then
+      rm -f "$ESTADO_DIR/bin/ia-skills"; rmdir "$ESTADO_DIR/bin" 2>/dev/null || true
+      ok "comando ia-skills removido"
+    fi
+    remover_path
+    rm -f "$ESTADO_DIR/ultima-instalacao" "$ESTADO_DIR/origem"
+    printf '\n  O banco continua em %s. Para apagar de vez:\n    rm -rf "%s"\n' "$BANCO" "$BANCO"
+    ;;
+
+  -h|--help|ajuda) ajuda ;;
+  *) printf 'comando desconhecido: %s\n\n' "$cmd" >&2; ajuda; exit 2 ;;
+esac

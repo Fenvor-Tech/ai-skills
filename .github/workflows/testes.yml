@@ -1,0 +1,35 @@
+# Roda o teste de fumaça nos três sistemas a cada push e pull request.
+name: testes
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux-macos:
+    name: ${{ matrix.os }} (bash)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]   # o macOS usa o bash 3.2 do sistema
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sintaxe
+        run: for f in instalar.sh bin/ia-skills comandos/* lib/comum.sh testes/fumaca.sh; do bash -n "$f"; done
+      - name: Teste de fumaça
+        run: /bin/bash testes/fumaca.sh
+
+  windows:
+    name: windows-latest (${{ matrix.ps }})
+    strategy:
+      fail-fast: false
+      matrix:
+        ps: [powershell, pwsh]   # Windows PowerShell 5.1 (o que já vem) e PowerShell 7
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Teste de fumaça
+        shell: cmd
+        run: ${{ matrix.ps }} -NoProfile -ExecutionPolicy Bypass -File testes\fumaca.ps1

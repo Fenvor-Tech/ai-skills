@@ -1,0 +1,52 @@
+## Formato
+/impeccable <comando> <alvo> :: ex.: /impeccable polish the pricing cards (Codex: $impeccable ...)
+/impeccable :: sozinho, lista os comandos
+/impeccable redo this hero section :: também aceita pedido livre
+
+## Configurar (uma vez por projeto)
+init :: entrevista e escreve PRODUCT.md (para quem é, o que precisa fazer, restrições)
+document :: lê o código e escreve DESIGN.md com o sistema visual atual
+extract [alvo] :: tira tokens e componentes repetidos para o design system
+shape [feature] :: planeja a UX antes de escrever código
+
+## Avaliar
+critique [alvo] :: revisão de UX com nota por heurística e lista do que corrigir primeiro
+audit [alvo] :: relatório técnico: acessibilidade, performance, tema, responsivo (P0 a P3)
+
+## Direcionar
+bolder [alvo] :: dá força a um design sem graça
+quieter [alvo] :: acalma um design agressivo demais
+distill [alvo] :: tira o que a página não precisa
+colorize [alvo] :: põe cor numa interface cinza
+typeset [alvo] :: corrige fontes, hierarquia e tamanhos
+layout [alvo] :: corrige espaçamento e ritmo
+animate [alvo] :: adiciona transições e resposta à interação
+delight [alvo] :: dá personalidade
+overdrive [alvo] :: vai além: shaders, física de mola, efeitos de scroll
+
+## Finalizar
+polish [alvo] :: última passada antes de publicar
+harden [alvo] :: erros, i18n, overflow, casos de borda
+clarify [alvo] :: reescreve textos confusos, labels e mensagens de erro
+adapt [alvo] :: tamanhos de tela e dispositivos
+optimize [alvo] :: desempenho de carregamento e renderização
+onboard [alvo] :: primeiro uso e estados vazios
+
+## Iterar no navegador
+live :: abre o dev server com uma camada por cima: você escolhe um elemento e alterna variantes
+generate [n] [ação] [elemento] :: gera variantes de um elemento sem escolher na mão
+
+## Utilitários
+pin <comando> :: cria o atalho /<comando> (ex.: /impeccable pin audit vira /audit)
+doctor :: encontra contexto desatualizado, configuração sem uso e hooks quebrados
+craft :: apelido antigo para um pedido de construção normal
+
+## Linha de comando (CI, sem agente)
+npx impeccable detect src/ :: detector de slop (62 regras determinísticas)
+npx impeccable detect http://localhost:5173 :: inclui as regras que precisam da página renderizada
+npx impeccable detect --sarif src/ :: SARIF para o GitHub code scanning
+npx impeccable install :: instalador oficial, com o hook de design
+
+## Notas
+- Telemetria: em designs novos, a skill busca direções no catálogo de impeccable.style. Para desligar: npx impeccable telemetry off, ou DO_NOT_TRACK=1.
+- Plataformas nativas: defina ## Platform no PRODUCT.md como ios, android ou adaptive.

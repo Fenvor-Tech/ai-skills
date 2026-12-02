@@ -1,0 +1,30 @@
+## Comandos
+/hallmark <descrição da página> :: cria uma página nova (Codex: $hallmark <descrição>)
+/hallmark redesign <caminho> :: redesenho completo, mantendo o conteúdo e a fiação (links, forms, handlers)
+/hallmark audit <caminho> :: só gera relatório, não muda nada
+use hallmark to build ... :: força a skill quando ela não ativa sozinha
+
+## Durante a construção (diga em texto)
+go ahead :: pula as 4 perguntas iniciais; a skill infere e diz o que escolheu
+custom :: sem tema: design próprio a partir do seu prompt (o Floor e os gates continuam valendo)
+use the <tema> theme :: escolhe um dos 50 temas pelo nome (ex.: Dusk, Cobalt, Studio, Atelier, Ribbon)
+re-deal / outros temas :: sorteia outros três temas
+lock the system :: grava um design.md para todas as páginas usarem o mesmo sistema
+just the <componente> :: escopo de componente: botão, card, modal, nav...
+
+## Profundidade do redesign
+keep the layout / restyle :: mantém o layout e troca o sistema (cor, tipo, raio, movimento)
+polish / keep our look :: corrige só o que parece gerado por IA
+(sem dizer nada) :: redesign completo: layout e sistema
+
+## As 4 perguntas iniciais
+material :: screenshots, fotos, números reais, citações, logos. Nada disso é inventado
+audiência · ação principal · tom :: ex.: editorial, brutalist, soft, luxury, playful, technical
+
+## Linha de comando (fora do agente)
+node <skill>/scripts/sloplint.mjs <arquivo|pasta> --render :: confere a página em 8 larguras contra os "tells" de IA
+node <skill>/scripts/install-hook.mjs [--global] :: hook do Claude Code que checa o Floor a cada edição
+
+## Requisitos
+- Node 18+. O sloplint --render e os screenshots precisam de `npm i -g puppeteer-core` e do Chrome.
+- Com TOGETHER_API_KEY definida, a skill também gera comps (imagens de referência).

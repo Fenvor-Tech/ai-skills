@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# ia-skills sincronizar — baixa a versão mais nova de cada repositório original e
+# atualiza as skills guardadas em pacotes/. Só as pastas listadas em COPIAR
+# (no pacote.conf) são substituídas; o resto da pasta (pacote.conf, info.txt...)
+# fica como está. Ferramenta de quem mantém o banco; precisa de git.
+set -eo pipefail
+source "$(dirname "$0")/../lib/comum.sh"
+
+ajuda() {
+  cat <<EOF
+Uso: ia-skills sincronizar [pacote ...]
+
+Atualiza pacotes/ a partir dos repositórios originais (git clone --depth 1).
+Sem argumentos, sincroniza todos. Ex.: ia-skills sincronizar ponytail impeccable
+
+Para quem mantém o banco: depois de sincronizar, rode ia-skills instalar --apenas-verificar
+--apenas-verificar, faça commit e push. Os usuários recebem com: ia-skills atualizar
+(No modo link, que é o padrão, as skills instaladas já apontam para cá.)
+EOF
+}
+
+case "${1:-}" in -h|--help|ajuda) ajuda; exit 0 ;; esac
+command -v git >/dev/null || erro_fatal "git é necessário"
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+ids=("$@")
+if [ ${#ids[@]} -eq 0 ]; then
+  while IFS= read -r l; do ids+=("$l"); done < <(listar_pacotes)
+fi
+
+for id in "${ids[@]}"; do
+  carregar_pacote "$id"
+  titulo "$NOME  ($REPO)"
+  clone="$TMP/$id"
+  if ! git clone --quiet --depth 1 "$REPO.git" "$clone"; then
+    falha "não foi possível clonar; pacote mantido como estava"
+    continue
+  fi
+  commit="$(git -C "$clone" rev-parse HEAD)"
+  COPIAR=()
+  while IFS= read -r l; do [ -n "$l" ] && COPIAR+=("$l"); done < <(conf "$id" COPIAR)
+  data="$(git -C "$clone" log -1 --format=%cs)"
+
+  # Confere que tudo existe antes de apagar a versão atual.
+  faltando=0
+  for par in "${COPIAR[@]}"; do
+    [ -e "$clone/${par%% -> *}" ] || { falha "não existe mais no original: ${par%% -> *}"; faltando=1; }
+  done
+  if [ "$faltando" = 1 ]; then
+    falha "estrutura do repositório mudou; ajuste COPIAR em pacotes/$id/pacote.conf"
+    continue
+  fi
+
+  destino="$PACOTES_DIR/$id"
+  for par in "${COPIAR[@]}"; do rm -rf "${destino:?}/${par#* -> }"; done
+  for par in "${COPIAR[@]}"; do
+    de="$clone/${par%% -> *}"; para="$destino/${par#* -> }"
+    mkdir -p "$(dirname "$para")"
+    cp -R "$de" "$para"
+  done
+  # Nada de metadados de git ou dependências dentro do banco.
+  find "$destino" \( -name .git -o -name node_modules -o -name .DS_Store \) -prune -exec rm -rf {} +
+
+  cat > "$destino/ORIGEM.md" <<EOF
+# Origem
+
+- Repositório: $REPO
+- Autor: $AUTOR
+- Licença: $LICENCA (arquivo LICENSE nesta pasta)
+- Commit copiado: \`$commit\` ($data)
+- Copiado em: $(date +%Y-%m-%d)
+
+Conteúdo copiado (origem → destino):
+
+$(for par in "${COPIAR[@]}"; do echo "- \`${par%% -> *}\` → \`${par#* -> }\`"; done)
+
+Este pacote é uma cópia sem alterações. Para buscar de novo: \`ia-skills sincronizar $id\`.
+EOF
+  n="$(listar_skills "$id" 1 | wc -l | tr -d ' ')"
+  ok "commit $(echo "$commit" | cut -c1-7) de $data · $n skill(s)"
+done
+
+printf "\nPronto. Rode %sia-skills instalar --apenas-verificar%s e depois faça commit.\n" "$C_NEG" "$C_RESET"

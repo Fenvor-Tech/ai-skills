@@ -1,0 +1,46 @@
+## Como chamar
+A skill ativa sozinha quando o pedido é de segurança. Não tem slash command próprio; o pedido é feito em texto.
+security audit this codebase :: auditoria completa, nas 6 fases
+find security vulnerabilities in ./src :: auditoria limitada a uma pasta
+do a security review, output to ~/audits/meu-projeto :: escolhe onde salvar os relatórios
+faça uma auditoria de segurança completa deste código :: em português também funciona
+
+## Modos
+modo guia :: padrão para perguntas e revisões pontuais ("esse endpoint é vulnerável a IDOR?"). Não cria arquivos
+auditoria completa :: só quando o pedido é explícito ("audit", "pen-test", "full/comprehensive review") ou pede relatório
+
+## Perfis (diga no pedido)
+quick :: uma rodada rápida e limitada, para alvo pequeno ou para refazer
+standard :: o fluxo completo (é o padrão)
+deep :: para alvo grande ou crítico: unidades por subsistema e críticos até uma rodada limpa
+security audit this repo, quick profile :: exemplo de pedido com perfil
+security audit with a budget of 40 agents :: limita o número de agentes (custo)
+
+## Escopo (auditoria parcial)
+audit only ./services/billing :: só os caminhos citados
+audit the diff between main and feature/x :: só o que mudou entre duas refs
+audit only the authentication flow :: um subsistema
+audit the AI/LLM attack surface :: um domínio específico (lista abaixo)
+
+## Domínios especializados (prompts de caça incluídos)
+AI-AND-LLM :: prompt injection, envenenamento de memória, ferramentas e MCP, saída do modelo
+WEB-PROTOCOL-AND-AUTH :: request smuggling, cache, sessão, CSRF, JWT, OAuth/OIDC, SAML, MFA, passkeys
+CLIENT-SIDE :: XSS/DOM, postMessage, CORS, WebSocket, clickjacking, prototype pollution
+SUPPLY-CHAIN-AND-RELEASE :: dependências, CI, assinatura, atualização, plugins e extensões
+CLOUD-AND-DEPLOYMENT :: IAM, IaC, containers e Kubernetes, serverless, ingress
+PROTOCOLS-RPC-AND-MESSAGING :: gRPC, GraphQL, protobuf, filas, brokers, webhooks
+RESOURCE-EXHAUSTION-AND-AVAILABILITY :: CPU, memória, filas, cotas, gasto do operador
+DATA-ISOLATION-AND-LIFECYCLE :: multi-tenant, cache e busca, export, backup, exclusão
+DESKTOP-MOBILE-AND-LOCAL-IPC :: deep links, webviews, helpers privilegiados, sockets, XPC, D-Bus
+MEMORY-SAFETY-AND-BINARY :: C/C++/unsafe, parsers, FFI, kernel, concorrência
+ATTACK-CLASSES :: classes gerais: injection, authz, SSRF, path traversal e outras
+
+## O que sai (auditoria completa)
+REPORT.md · FINDINGS-DETAIL.md · NEEDS-VALIDATION.md :: relatórios finais
+findings.json · coverage-ledger.json :: registros validados por schema; a próxima rodada aproveita
+~/security-audit-skill/<repo>/run-N :: pasta padrão, fora do repositório
+
+## Dicas
+- Uma rodada sozinha achou cerca de metade das vulnerabilidades que várias rodadas acharam. Rode de novo: as rodadas se somam.
+- Os veredictos são: confirmed (com prova), needs_validation (falta um fato específico, sem severidade) e rejected.
+- Para executar código do alvo, ele precisa de um sandbox do sistema operacional. Sem sandbox, a skill só lê o código.

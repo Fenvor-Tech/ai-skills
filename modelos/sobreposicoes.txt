@@ -1,0 +1,5 @@
+# Regras para quando duas skills servem para a mesma coisa.
+# Formato: pacotes necessários (separados por vírgula) | linha que vai para o AGENTS.md
+hallmark,impeccable | - Página nova usa `hallmark`. Melhorar uma interface que já existe usa `impeccable`. Hallmark só mexe em design existente quando o usuário pede pelo nome.
+ponytail,mattpocock | - Revisão de diff: `/ponytail-review` cobre bugs, carga, testes e o que cortar. O `code-review` do Matt Pocock confere os padrões do repositório e se o diff cumpre a spec. Rode o que o usuário pedir; se ele não disser, use `/ponytail-review`.
+cloudflare,ponytail | - Auditoria do repositório: `/ponytail-audit` olha qualidade geral, com segurança como um dos itens. `security-audit` é a caça a vulnerabilidades com verificação independente. Use a segunda quando o pedido for de segurança.

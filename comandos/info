@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# ia-skills info — mostra as skills do banco e os comandos/prompts de cada uma.
+set -eo pipefail
+source "$(dirname "$0")/../lib/comum.sh"
+
+ajuda() {
+  cat <<EOF
+${C_NEG}Uso:${C_RESET} ia-skills info [pacote | skill | --todos]
+
+  ia-skills info            visão geral: pacotes, skills e status de instalação
+  ia-skills info <pacote>   comandos e prompts de um pacote (ex.: ia-skills info impeccable)
+  ia-skills info <skill>    acha o pacote de uma skill (ex.: ia-skills info tdd)
+  ia-skills info --todos    todos os pacotes em detalhe
+EOF
+}
+
+# Nomes das skills de um pacote, em ordem alfabética.
+nomes_skills() {
+  local d
+  while IFS= read -r d; do basename "$d"; done < <(listar_skills "$1" "$2") | sort
+}
+
+# Status de uma skill nesta máquina.
+status_skill() {
+  local nome="$1" onde=()
+  [ -e "$HOME/.claude/skills/$nome" ] && onde+=(claude)
+  [ -e "$HOME/.agents/skills/$nome" ] && onde+=(agents)
+  if [ ${#onde[@]} -gt 0 ]; then printf '%s●%s' "$C_VERDE" "$C_RESET"; else printf '%s○%s' "$C_DIM" "$C_RESET"; fi
+}
+
+# Renderiza info.txt: "## seção", "comando :: descrição", "- item", texto.
+renderizar() {
+  local arq="$1" linha cmd desc
+  while IFS= read -r linha || [ -n "$linha" ]; do
+    case "$linha" in
+      "## "*) printf '\n  %s%s%s\n' "$C_MAGENTA$C_NEG" "${linha#\#\# }" "$C_RESET" ;;
+      *" :: "*)
+        cmd="${linha%% :: *}"; desc="${linha#* :: }"
+        if [ ${#cmd} -le 34 ]; then
+          printf '    %s%-34s%s %s\n' "$C_CIANO" "$cmd" "$C_RESET" "$desc"
+        else
+          printf '    %s%s%s\n    %-34s %s\n' "$C_CIANO" "$cmd" "$C_RESET" "" "$desc"
+        fi ;;
+      "- "*) printf '    %s•%s %s\n' "$C_DIM" "$C_RESET" "${linha#- }" ;;
+      "") ;;
+      *) printf '    %s\n' "$linha" ;;
+    esac
+  done < "$arq"
+}
+
+detalhe() {
+  local id="$1" skills nomes=() d
+  carregar_pacote "$id"
+  printf '\n%s━━ %s%s %s(%s · %s · %s)%s\n' "$C_NEG" "$NOME" "$C_RESET" "$C_DIM" "$id" "$AUTOR" "$LICENCA" "$C_RESET"
+  printf '   %s\n' "$RESUMO"
+  printf '   %s%s%s\n' "$C_AZUL" "$REPO" "$C_RESET"
+  for d in $(nomes_skills "$id" 1); do nomes+=("$(status_skill "$d") $d"); done
+  printf '\n  %sSkills%s (%s● instalada%s  %s○ não instalada%s)\n' "$C_MAGENTA$C_NEG" "$C_RESET" "$C_VERDE" "$C_RESET" "$C_DIM" "$C_RESET"
+  printf '    %s\n' "${nomes[@]}" | paste -d '\t' - - - | expand -t 34 | sed 's/^/ /'
+  if [ -f "$PACOTES_DIR/$id/info.txt" ]; then renderizar "$PACOTES_DIR/$id/info.txt"; fi
+  echo
+}
+
+visao_geral() {
+  printf '%sBanco de skills%s · %s\n' "$C_NEG" "$C_RESET" "$BANCO"
+  local id n inst total extra
+  for id in $(listar_pacotes); do
+    carregar_pacote "$id"
+    n=0; inst=0
+    for nome in $(nomes_skills "$id" 0); do
+      n=$((n + 1))
+      { [ -e "$HOME/.claude/skills/$nome" ] || [ -e "$HOME/.agents/skills/$nome" ]; } && inst=$((inst + 1))
+    done
+    total="$(nomes_skills "$id" 1 | wc -l | tr -d ' ')"; extra=""
+    [ "$total" -gt "$n" ] && extra=", +$((total - n)) extras"
+    printf '\n  %s%-12s%s %s%s%s  %s(%d/%d instaladas%s)%s\n' "$C_CIANO$C_NEG" "$id" "$C_RESET" "$C_NEG" "$NOME" "$C_RESET" "$C_DIM" "$inst" "$n" "$extra" "$C_RESET"
+    printf '  %-12s %s\n' "" "$RESUMO"
+    nomes_skills "$id" 0 | paste -sd ' ' - | fold -s -w 74 | sed "s/^/               $C_DIM/; s/\$/$C_RESET/"
+  done
+  cat <<EOF
+
+  Detalhes e comandos:  ${C_NEG}ia-skills info <pacote>${C_RESET}   (ex.: ia-skills info cloudflare)
+  Tudo de uma vez:      ${C_NEG}ia-skills info --todos${C_RESET}
+  Claude Code, Cursor e OpenCode usam ${C_NEG}/skill${C_RESET}; Codex usa ${C_NEG}\$skill${C_RESET}.
+EOF
+}
+
+case "${1:-}" in
+  "") visao_geral ;;
+  -h|--help|ajuda) ajuda ;;
+  --todos|todos) for id in $(listar_pacotes); do detalhe "$id"; done ;;
+  *)
+    alvo="${1#/}"; alvo="${alvo#\$}"
+    if [ -f "$PACOTES_DIR/$alvo/pacote.conf" ]; then detalhe "$alvo"; exit 0; fi
+    for id in $(listar_pacotes); do
+      carregar_pacote "$id"
+      if nomes_skills "$id" 1 | grep -x "$alvo" >/dev/null; then
+        printf '%s%s%s faz parte do pacote %s%s%s.\n' "$C_NEG" "$alvo" "$C_RESET" "$C_NEG" "$id" "$C_RESET"
+        detalhe "$id"; exit 0
+      fi
+    done
+    erro_fatal "não encontrei pacote ou skill '$1'. Veja: ia-skills info"
+    ;;
+esac

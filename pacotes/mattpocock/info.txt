@@ -1,0 +1,47 @@
+## Primeiro passo (uma vez por repositório)
+/setup-matt-pocock-skills :: escolhe o issue tracker (GitHub, GitLab, local), as labels de triagem e onde ficam os docs
+
+## Engenharia: você chama
+/ask-matt :: não sabe qual usar? ele indica a skill ou o fluxo certo
+/grill-with-docs :: entrevista sobre o plano e atualiza GLOSSARY.md e ADRs no caminho
+/to-spec :: transforma a conversa numa spec e publica no issue tracker
+/to-tickets :: quebra o plano em tickets "tracer bullet", com os bloqueios declarados
+/implement :: implementa a spec ou os tickets, com TDD e code review no fim
+/implement-spec :: implementa uma spec inteira numa branch, com subagentes em paralelo
+/wayfinder :: planeja algo grande demais para uma sessão, como um mapa de tickets de decisão
+/triage :: move issues e PRs por uma máquina de estados de triagem
+/improve-codebase-architecture :: procura oportunidades de "deepening" e gera um relatório HTML
+/retro :: retrospectiva da sessão: o que melhorar no ambiente do agente
+
+## Engenharia: o agente também usa sozinho
+tdd :: red-green-refactor, uma fatia vertical por vez
+diagnosing-bugs :: loop de diagnóstico: reproduzir, minimizar, hipótese, instrumentar, corrigir
+codebase-design :: vocabulário de módulos profundos: interface pequena, costura limpa
+domain-modeling :: afia os termos do domínio (GLOSSARY.md) e os ADRs
+code-review :: revisão em dois eixos (padrões do repo e aderência à spec), em subagentes paralelos
+pr :: formato do corpo do PR: resumo visual, evidência de antes e depois, risco do merge
+prototype :: protótipo descartável para responder uma pergunta de design
+research :: pesquisa em fontes primárias e salva um Markdown com citações
+wizard :: gera um assistente em bash para passos que só um humano pode fazer
+
+## Produtividade
+/grill-me :: entrevista implacável sobre um plano, até resolver cada ramo
+/handoff :: compacta a conversa num documento para outro agente continuar
+/teach :: ensina um conceito ao longo de várias sessões, usando a pasta como estado
+/to-questionnaire :: transforma uma decisão num questionário para quem pode responder
+/wait-what :: "não entendi": reexplica a última mensagem em linguagem simples
+grilling :: (automático) a base de entrevista usada pelas skills de grill
+writing-for-agents :: (automático) como escrever skills, AGENTS.md e CLAUDE.md
+
+## Extras (instale com --extras)
+git-guardrails-claude-code :: hooks que bloqueiam git perigoso (push, reset --hard, clean...)
+setup-pre-commit :: Husky + lint-staged + typecheck + testes no pre-commit
+migrate-to-shoehorn :: troca `as` nos testes por @total-typescript/shoehorn
+scaffold-exercises :: estrutura de exercícios de curso
+/chief-of-staff · /claude-handoff · /loop-me · perfect-docs :: beta (in-progress), pode mudar
+/setup-ts-deep-modules · /software-factory :: beta (in-progress)
+/writing-fragments · /writing-shape · /writing-beats :: beta: escrita de artigos
+
+## Fluxo sugerido
+/grill-with-docs → /to-spec → /to-tickets → /implement :: do plano ao código
+- O nome code-review também é o de uma skill nativa do Claude Code. Se as duas aparecerem, a do Matt é a que fala em "Standards" e "Spec".

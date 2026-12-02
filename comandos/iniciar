@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+# ia-skills iniciar — prepara um projeto para usar as skills
+# do banco. Linux e macOS; no Windows o mesmo comando é feito pelo ia-skills.ps1.
+set -eo pipefail
+source "$(dirname "$0")/../lib/comum.sh"
+
+ajuda() {
+  cat <<EOF
+${C_NEG}Uso:${C_RESET} ia-skills iniciar [caminho-do-projeto] [opções]
+
+Prepara um projeto para as skills do banco:
+  • escreve um bloco no AGENTS.md (lido por Codex, Cursor, OpenCode, Gemini...)
+    com o mapa das skills, quando usar cada uma e as regras sempre ativas do Ponytail
+  • faz o CLAUDE.md importar o AGENTS.md (@AGENTS.md), para o Claude Code ler o mesmo
+  • adiciona ao .gitignore as entradas temporárias do Impeccable
+  • confere se as skills estão instaladas e mostra o primeiro comando de cada uma
+
+Sem caminho, usa a pasta atual. Rodar de novo atualiza o bloco, sem duplicar.
+
+  --pacotes=a,b          Só esses pacotes (padrão: os instalados na máquina)
+  --local                Copia as skills para dentro do projeto (.claude/skills e
+                         .agents/skills), para o time recebê-las pelo git
+  --agentes=claude,agents  Com --local: para quais layouts copiar (padrão: os dois)
+  --extras               Com --local: inclui misc e in-progress do Matt Pocock
+  --sem-regras-ponytail  Não põe as regras sempre ativas no AGENTS.md
+  --remover              Desfaz: tira os blocos e as cópias locais feitas por aqui
+  -h, --help             Esta ajuda
+EOF
+}
+
+PROJ=""; PACOTES=""; LOCAL=0; AGENTES="claude,agents"; EXTRAS_ON=0; COM_REGRAS=1; REMOVER=0
+for arg in "$@"; do
+  case "$arg" in
+    --pacotes=*) PACOTES="${arg#*=}" ;;
+    --local) LOCAL=1 ;;
+    --agentes=*) AGENTES="${arg#*=}" ;;
+    --extras) EXTRAS_ON=1 ;;
+    --sem-regras-ponytail|--sem-regras) COM_REGRAS=0 ;;
+    --remover) REMOVER=1 ;;
+    -h|--help) ajuda; exit 0 ;;
+    -*) printf 'opção desconhecida: %s\n\n' "$arg" >&2; ajuda; exit 2 ;;
+    *) [ -z "$PROJ" ] || erro_fatal "só um caminho de projeto por vez"; PROJ="$arg" ;;
+  esac
+done
+
+[ -z "$PROJ" ] && PROJ="$PWD"
+[ -d "$PROJ" ] || erro_fatal "pasta não existe: $PROJ"
+PROJ="$(cd "$PROJ" && pwd -P)"
+[ "$PROJ" = "$BANCO" ] && erro_fatal "esta é a pasta do banco. Rode dentro do projeto (cd /caminho/do/projeto && ia-skills iniciar)"
+[ "$PROJ" = "$(cd "$HOME" && pwd -P)" ] && erro_fatal "esta é a sua pasta pessoal, não um projeto. Entre na pasta do projeto: cd /caminho/do/projeto"
+
+# Sem --pacotes: os pacotes já instalados nesta máquina (ou todos, se nenhum).
+if [ -z "$PACOTES" ] && [ "$LOCAL" = 0 ] && [ "$REMOVER" = 0 ]; then
+  PACOTES="$(pacotes_instalados | paste -sd , -)"
+fi
+lista_ids="$(resolver_pacotes "$PACOTES")" || exit 1
+IDS=()
+while IFS= read -r l; do [ -n "$l" ] && IDS+=("$l"); done <<< "$lista_ids"
+IFS=',' read -r -a LISTA_AGENTES <<< "$AGENTES"
+for a in "${LISTA_AGENTES[@]}"; do pasta_agente "$a" >/dev/null; done
+tem() { local i; for i in "${IDS[@]}"; do [ "$i" = "$1" ] && return 0; done; return 1; }
+
+INI="<!-- ia-skills:inicio · gerado pelo banco ia-skills; edite fora deste bloco -->"
+FIM="<!-- ia-skills:fim -->"
+
+# Troca o bloco gerenciado de um arquivo pelo conteúdo de $2 (vazio = remove).
+escrever_bloco() {
+  local arq="$1" conteudo="$2" tmp
+  tmp="$(mktemp)"
+  if [ -f "$arq" ] && grep -qF "ia-skills:inicio" "$arq"; then
+    NOVO="$conteudo" awk '
+      /ia-skills:inicio/ { pulando=1; if (ENVIRON["NOVO"] != "") print ENVIRON["NOVO"]; next }
+      /ia-skills:fim/ && pulando { pulando=0; next }
+      !pulando' "$arq" > "$tmp"
+  else
+    [ -z "$conteudo" ] && { rm -f "$tmp"; return 0; }
+    if [ -s "$arq" ]; then { cat "$arq"; printf '\n'; printf '%s\n' "$conteudo"; } > "$tmp"
+    else printf '%s\n' "$conteudo" > "$tmp"; fi
+  fi
+  # Arquivo que ficou só com espaço em branco depois de remover o bloco: apaga.
+  if [ -z "$(tr -d '[:space:]' < "$tmp")" ]; then rm -f "$tmp" "$arq"; else cat "$tmp" > "$arq"; rm -f "$tmp"; fi
+}
+
+printf '%sIniciando skills em%s %s\n' "$C_NEG" "$C_RESET" "$PROJ"
+
+# ----------------------------------------------------------------- remover
+if [ "$REMOVER" = 1 ]; then
+  titulo "Desfazendo"
+  for arq in AGENTS.md CLAUDE.md; do
+    if [ -f "$PROJ/$arq" ] && grep -qF "ia-skills:inicio" "$PROJ/$arq"; then
+      escrever_bloco "$PROJ/$arq" ""; ok "bloco removido de $arq"
+    fi
+  done
+  n=0
+  for base in "$PROJ/.claude/skills" "$PROJ/.agents/skills" "$PROJ/.claude/agents"; do
+    [ -d "$base" ] || continue
+    for alvo in "$base"/*; do
+      if { [ -e "$alvo" ] || [ -L "$alvo" ]; } && eh_nosso "$alvo"; then apagar_nosso "$alvo"; n=$((n + 1)); fi
+    done
+  done
+  for vazia in .claude/skills .claude/agents .agents/skills .claude .agents; do
+    rmdir "$PROJ/$vazia" 2>/dev/null || true
+  done
+  [ "$n" -gt 0 ] && ok "$n cópia(s) local(is) removida(s)"
+  aviso "as entradas no .gitignore foram mantidas (são inofensivas)"
+  exit 0
+fi
+
+# --------------------------------------------------------- 1. skills locais
+if [ "$LOCAL" = 1 ]; then
+  titulo "1. Copiando skills para dentro do projeto"
+  for agente in "${LISTA_AGENTES[@]}"; do
+    case "$agente" in claude) pasta="$PROJ/.claude/skills" ;; agents) pasta="$PROJ/.agents/skills" ;; esac
+    n=0
+    for id in "${IDS[@]}"; do
+      carregar_pacote "$id"
+      while IFS= read -r d; do
+        [ -n "$d" ] || continue
+        if colocar "$(origem_para_agente "$id" "$d" "$agente")" "$pasta/$(basename "$d")" copia 0; then n=$((n + 1))
+        else aviso "já existe e não veio do banco: ${pasta#"$PROJ"/}/$(basename "$d")"; fi
+      done < <(listar_skills "$id" "$EXTRAS_ON")
+      if [ "$agente" = claude ] && [ -d "$PACOTES_DIR/$id/claude-agents" ]; then
+        for ag in "$PACOTES_DIR/$id/claude-agents"/*.md; do
+          colocar "$ag" "$PROJ/.claude/agents/$(basename "$ag")" copia 0 || true
+        done
+      fi
+    done
+    ok "$n skill(s) em ${pasta#"$PROJ"/}"
+  done
+else
+  titulo "1. Conferindo a instalação"
+  faltando=""
+  for id in "${IDS[@]}"; do
+    while IFS= read -r d; do
+      [ -n "$d" ] || continue
+      nome="$(basename "$d")"
+      [ -e "$HOME/.claude/skills/$nome" ] || [ -e "$HOME/.agents/skills/$nome" ] || faltando="$faltando $nome"
+    done < <(listar_skills "$id" 0)
+  done
+  if [ -z "$faltando" ]; then
+    ok "todas as skills escolhidas estão instaladas"
+  else
+    if tem_comando_ia_skills; then cmd_inst="ia-skills instalar"; else cmd_inst="$BANCO/bin/ia-skills instalar"; fi
+    aviso "não instaladas:$faltando"
+    aviso "rode $cmd_inst, ou use --local para copiá-las para o projeto"
+  fi
+fi
+
+# ------------------------------------------------------- 2. AGENTS.md
+# O conteúdo vem dos dados: modelos/agents-cabecalho.md, BLOCO= de cada pacote,
+# modelos/sobreposicoes.txt e REGRAS= (o mesmo que o ia-skills.ps1 lê no Windows).
+gerar_bloco() {
+  local id linha pacs ok_linha p arq tit ign
+  echo "$INI"
+  tr -d '\r' < "$BANCO/modelos/agents-cabecalho.md"
+  echo
+  for id in "${IDS[@]}"; do conf "$id" BLOCO; done
+  echo
+  local sobre=""
+  while IFS= read -r linha; do
+    case "$linha" in ""|"#"*) continue ;; esac
+    pacs="${linha%% | *}"; ok_linha=1
+    for p in $(echo "$pacs" | tr ',' ' '); do tem "$p" || ok_linha=0; done
+    [ "$ok_linha" = 1 ] && sobre="$sobre${linha#* | }
+"
+  done < <(tr -d '\r' < "$BANCO/modelos/sobreposicoes.txt")
+  if [ -n "$sobre" ]; then
+    echo "Quando duas skills servem para a mesma coisa:"
+    echo
+    printf '%s' "$sobre"
+    echo
+  fi
+  if [ "$COM_REGRAS" = 1 ]; then
+    for id in "${IDS[@]}"; do
+      arq="$(conf1 "$id" REGRAS)"; [ -n "$arq" ] || continue
+      tit="$(conf1 "$id" REGRAS_TITULO)"; ign="$(conf1 "$id" REGRAS_IGNORAR)"
+      echo "### ${tit:-Regras sempre ativas}"
+      echo
+      # Sai o título "# ...", subtítulos descem um nível, linhas a ignorar saem.
+      tr -d '\r' < "$PACOTES_DIR/$id/$arq" | IGN="$ign" awk '
+        NR == 1 && /^# / { next }
+        ENVIRON["IGN"] != "" && index($0, ENVIRON["IGN"]) == 1 { next }
+        /^## / { sub(/^## /, "#### ") }
+        { linhas[++n] = $0 }
+        END { i = 1; while (i <= n && linhas[i] == "") i++; for (; i <= n; i++) print linhas[i] }'
+      echo
+    done
+  fi
+  echo "$FIM"
+}
+
+titulo "2. AGENTS.md e CLAUDE.md"
+ja_tinha=0; grep -qF "ia-skills:inicio" "$PROJ/AGENTS.md" 2>/dev/null && ja_tinha=1
+escrever_bloco "$PROJ/AGENTS.md" "$(gerar_bloco)"
+if [ "$ja_tinha" = 1 ]; then ok "AGENTS.md: bloco atualizado"; else ok "AGENTS.md: bloco adicionado"; fi
+
+# O Claude Code lê CLAUDE.md, não AGENTS.md: um import resolve sem duplicar texto.
+if grep -v "ia-skills:" "$PROJ/CLAUDE.md" 2>/dev/null | grep -E '^@(\./)?AGENTS\.md[[:space:]]*$' >/dev/null; then
+  ok "CLAUDE.md já importa o AGENTS.md"
+else
+  escrever_bloco "$PROJ/CLAUDE.md" "$INI
+@AGENTS.md
+$FIM"
+  ok "CLAUDE.md: importa @AGENTS.md"
+fi
+
+# ------------------------------------------------------------ 3. .gitignore
+titulo_gi=0
+for id in "${IDS[@]}"; do
+  gi="$(conf1 "$id" GITIGNORE)"; [ -n "$gi" ] || continue
+  [ "$titulo_gi" = 1 ] || { titulo "3. .gitignore"; titulo_gi=1; }
+  marca="$(head -n1 "$PACOTES_DIR/$id/$gi" | tr -d '\r')"
+  carregar_pacote "$id"
+  if grep -qxF "$marca" "$PROJ/.gitignore" 2>/dev/null; then
+    ok "entradas do $NOME já presentes"
+  else
+    { [ -s "$PROJ/.gitignore" ] && printf '\n'; tr -d '\r' < "$PACOTES_DIR/$id/$gi"; } >> "$PROJ/.gitignore"
+    ok "entradas temporárias do $NOME adicionadas"
+  fi
+done
+
+# ----------------------------------------------------------- 4. checklist
+titulo "Pronto. Abra o agente nesta pasta e rode, uma vez:"
+passo=1
+for id in "${IDS[@]}"; do
+  while IFS= read -r linha; do
+    [ -n "$linha" ] || continue
+    printf '  %s%d.%s %s%s%s  %s%s%s\n' "$C_NEG" "$passo" "$C_RESET" "$C_CIANO" "${linha%% | *}" "$C_RESET" "$C_DIM" "${linha#* | }" "$C_RESET"
+    passo=$((passo + 1))
+  done < <(conf "$id" CONFIGURAR)
+done
+[ "$passo" = 1 ] && printf '  (nada a configurar)\n'
+prontos=""
+for id in "${IDS[@]}"; do prontos="$prontos$(conf "$id" PRONTO)
+"; done
+if [ -n "$(echo "$prontos" | tr -d '[:space:]')" ]; then
+  printf '\n  %sJá funcionam sem configurar:%s\n' "$C_NEG" "$C_RESET"
+  while IFS= read -r linha; do [ -n "$linha" ] && printf '    • %s\n' "$linha"; done <<< "$prontos"
+fi
+if tem_comando_ia_skills; then cmd_info="ia-skills info"; else cmd_info="$BANCO/bin/ia-skills info"; fi
+printf '\n  Ver todos os comandos: %s%s%s\n' "$C_NEG" "$cmd_info" "$C_RESET"
+if [ "$LOCAL" = 1 ]; then
+  printf '  %sAs cópias locais vão para o git do projeto. Para atualizá-las: ia-skills atualizar e ia-skills iniciar --local de novo.%s\n' "$C_DIM" "$C_RESET"
+fi
