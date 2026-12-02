@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instalação do banco de skills de IA no Linux e no macOS.
 #
-#   curl -fsSL https://raw.githubusercontent.com/SEU-USUARIO/ia-skills/main/instalar.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.sh | bash
 #
 # Pode rodar em qualquer pasta: o banco sempre vai para ~/.ia-skills.
 # Não precisa de sudo, git nem gerenciador de pacotes: só bash, curl (ou wget)
@@ -18,7 +18,7 @@
 # nada roda pela metade.
 principal() {
   set -eo pipefail
-  local repo="${IA_SKILLS_REPO:-SEU-USUARIO/ia-skills}"
+  local repo="${IA_SKILLS_REPO:-Fenvor-Tech/ai-skills}"
   local ramo="${IA_SKILLS_RAMO:-main}"
   local base="${IA_SKILLS_HOME:-$HOME/.ia-skills}"
   local destino="${IA_SKILLS_DIR:-$base/banco}"

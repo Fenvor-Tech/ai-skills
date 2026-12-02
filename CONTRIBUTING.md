@@ -38,8 +38,8 @@ As versões bash e PowerShell não compartilham código, mas leem os mesmos dado
 ## Rodando a partir de um clone
 
 ```bash
-git clone https://github.com/SEU-USUARIO/ia-skills.git
-cd ia-skills
+git clone https://github.com/Fenvor-Tech/ai-skills.git
+cd ai-skills
 bin/ia-skills instalar --apenas-verificar     # Linux e macOS
 ```
 

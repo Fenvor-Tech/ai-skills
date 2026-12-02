@@ -1,12 +1,12 @@
 # Instalação do banco de skills de IA no Windows (PowerShell, já vem no Windows 10 e 11).
 #
-#   irm https://raw.githubusercontent.com/SEU-USUARIO/ia-skills/main/instalar.ps1 | iex
+#   irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1 | iex
 #
 # Pode rodar em qualquer pasta: o banco sempre vai para %USERPROFILE%\.ia-skills.
 # Não precisa de administrador, git nem gerenciador de pacotes.
 #
 # Com opções do instalador (as mesmas de `ia-skills instalar`):
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/SEU-USUARIO/ia-skills/main/instalar.ps1))) --pacotes=ponytail,mattpocock
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1))) --pacotes=ponytail,mattpocock
 #
 # Variáveis opcionais: IA_SKILLS_REPO (dono/repo), IA_SKILLS_RAMO,
 # IA_SKILLS_URL (URL completa do .zip, ou o caminho de um .zip já baixado),
@@ -20,7 +20,7 @@
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
   $ehWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($IsWindows -eq $true)
 
-  $repo = 'SEU-USUARIO/ia-skills'; if ($env:IA_SKILLS_REPO) { $repo = $env:IA_SKILLS_REPO }
+  $repo = 'Fenvor-Tech/ai-skills'; if ($env:IA_SKILLS_REPO) { $repo = $env:IA_SKILLS_REPO }
   $ramo = 'main'; if ($env:IA_SKILLS_RAMO) { $ramo = $env:IA_SKILLS_RAMO }
   $base = Join-Path $HOME '.ia-skills'; if ($env:IA_SKILLS_HOME) { $base = $env:IA_SKILLS_HOME }
   $destino = Join-Path $base 'banco'; if ($env:IA_SKILLS_DIR) { $destino = $env:IA_SKILLS_DIR }

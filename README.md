@@ -1,6 +1,6 @@
 # Banco de Skills de IA
 
-[![testes](https://github.com/SEU-USUARIO/ia-skills/actions/workflows/testes.yml/badge.svg)](https://github.com/SEU-USUARIO/ia-skills/actions/workflows/testes.yml)
+[![testes](https://github.com/Fenvor-Tech/ai-skills/actions/workflows/testes.yml/badge.svg)](https://github.com/Fenvor-Tech/ai-skills/actions/workflows/testes.yml)
 [![licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 ![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-suportados-informational)
 
@@ -27,7 +27,7 @@ Um comando, igual para todo mundo: copie e cole o do seu sistema. Ele já vem co
 Abra o **Terminal** e cole:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SEU-USUARIO/ia-skills/main/instalar.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.sh | bash
 ```
 
 ### Windows
@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/SEU-USUARIO/ia-skills/main/instalar
 Abra o **PowerShell** (menu Iniciar → digite "PowerShell" → Enter) e cole:
 
 ```powershell
-irm https://raw.githubusercontent.com/SEU-USUARIO/ia-skills/main/instalar.ps1 | iex
+irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1 | iex
 ```
 
 ### Onde rodar e o que acontece
@@ -81,12 +81,12 @@ ia-skills remover        # desinstala tudo
 
 ```bash
 # Linux e macOS
-curl -fsSL https://raw.githubusercontent.com/SEU-USUARIO/ia-skills/main/instalar.sh | bash -s -- --pacotes=ponytail,mattpocock
+curl -fsSL https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.sh | bash -s -- --pacotes=ponytail,mattpocock
 ```
 
 ```powershell
 # Windows
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/SEU-USUARIO/ia-skills/main/instalar.ps1))) --pacotes=ponytail,mattpocock
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1))) --pacotes=ponytail,mattpocock
 ```
 
 Também dá para instalar tudo e depois ajustar com `ia-skills instalar --pacotes=...`.
@@ -202,12 +202,12 @@ Em cada pacote, "Instalar só ele" mostra o comando pelo banco (`ia-skills insta
 
 ```bash
 # Linux e macOS
-curl -fsSL https://raw.githubusercontent.com/SEU-USUARIO/ia-skills/main/instalar.sh | bash -s -- --pacotes=hallmark
+curl -fsSL https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.sh | bash -s -- --pacotes=hallmark
 ```
 
 ```powershell
 # Windows
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/SEU-USUARIO/ia-skills/main/instalar.ps1))) --pacotes=hallmark
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1))) --pacotes=hallmark
 ```
 
 Os comandos abaixo usam a sintaxe do Claude Code (`/nome`). No Codex, troque `/` por `$`, por exemplo `$hallmark`. Skills marcadas como "automática" o agente também usa por conta própria quando a tarefa se encaixa.
