@@ -31,7 +31,8 @@ IA="$HOME/.ia-skills/bin/ia-skills"
 
 passo "1. instalação, rodada de uma pasta qualquer"
 cd "$T/qualquer"
-bash "$RAIZ/instalar.sh" > "$T/log-instalar.txt" 2>&1 || { cat "$T/log-instalar.txt"; exit 1; }
+# Pela entrada padrão, como no curl | bash (rodado como arquivo, entraria no modo clone).
+bash < "$RAIZ/instalar.sh" > "$T/log-instalar.txt" 2>&1 || { cat "$T/log-instalar.txt"; exit 1; }
 checar "banco em ~/.ia-skills/banco" test -f "$HOME/.ia-skills/banco/lib/comum.sh"
 checar "comando em ~/.ia-skills/bin" test -x "$IA"
 checar "PATH no arquivo do shell" grep -qF '# >>> ia-skills >>>' "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile"
@@ -78,6 +79,16 @@ checar "CLAUDE.md criado pelo banco apagado" test ! -e CLAUDE.md
 checar "skills removidas" test "$(contar "$HOME/.claude/skills")" -eq 0
 checar "comando removido" test ! -e "$IA"
 checar "PATH limpo" sh -c "! grep -qF 'ia-skills' '$HOME/.bashrc' '$HOME/.bash_profile' '$HOME/.profile' 2>/dev/null"
+
+passo "7. instalar de dentro de um clone"
+CLONE="$T/src/ia-skills-main"
+cd "$T/qualquer"
+bash "$CLONE/instalar.sh" > "$T/log-clone.txt" 2>&1 || { cat "$T/log-clone.txt"; exit 1; }
+checar "não baixa nada" grep -q 'Usando esta pasta como banco' "$T/log-clone.txt"
+checar "comando aponta para o clone" test "$(cd "$(dirname "$(readlink "$IA")")/.." && pwd -P)" = "$(cd "$CLONE" && pwd -P)"
+checar "36 skills em ~/.claude/skills" test "$(contar "$HOME/.claude/skills")" -eq 36
+"$IA" remover >/dev/null 2>&1
+checar "remover limpa" test "$(contar "$HOME/.claude/skills")" -eq 0
 
 echo
 if [ "$FALHAS" -eq 0 ]; then printf '\033[32mTudo certo.\033[0m\n'; else printf '\033[31m%s falha(s).\033[0m\n' "$FALHAS"; exit 1; fi

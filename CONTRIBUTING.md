@@ -47,7 +47,9 @@ bin/ia-skills instalar --apenas-verificar     # Linux e macOS
 powershell -ExecutionPolicy Bypass -File bin\ia-skills.ps1 instalar --apenas-verificar   # Windows
 ```
 
-Sem `--apenas-verificar`, as skills são instaladas como links para o clone. Depois disso, não mova a pasta.
+Para instalar a partir do clone, com o comando `ia-skills` no PATH, rode `bash instalar.sh` (Windows: `powershell -ExecutionPolicy Bypass -File instalar.ps1`). O clone vira o banco: as skills apontam para ele, então não mova a pasta, e o `ia-skills atualizar` faz `git pull`.
+
+Os instaladores decidem de onde vem o banco nesta ordem: `IA_SKILLS_DIR`; a própria pasta, se rodados de dentro de um clone; senão, baixam para `~/.ia-skills/banco`. Com `IA_SKILLS_TOKEN` ou `GITHUB_TOKEN`, baixam pela API do GitHub (`/repos/<dono>/<repo>/tarball` ou `zipball`), que aceita token de repositório privado. Sem token, se o download falhar e houver terminal, eles pedem o token.
 
 ## Testes
 
@@ -56,7 +58,7 @@ bash testes/fumaca.sh                                              # Linux e mac
 powershell -ExecutionPolicy Bypass -File testes\fumaca.ps1         # Windows
 ```
 
-O teste empacota a pasta atual como se fosse o download do GitHub e passa pelo fluxo inteiro: instalar de uma pasta qualquer, `iniciar` num projeto (duas vezes, para checar que não duplica), `info`, instalação parcial, `atualizar`, `iniciar --remover` e `remover`.
+O teste empacota a pasta atual como se fosse o download do GitHub e passa pelo fluxo inteiro: instalar de uma pasta qualquer, `iniciar` num projeto (duas vezes, para checar que não duplica), `info`, instalação parcial, `atualizar`, `iniciar --remover`, `remover` e a instalação a partir de um clone.
 
 - No Linux e no macOS, roda numa pasta pessoal temporária. Não toca na sua.
 - No Windows, a pasta pessoal não pode ser trocada. O teste só roda no CI ou com `-UsarMinhaPasta`, e remove o que instalou ao final.

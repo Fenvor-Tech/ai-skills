@@ -66,7 +66,8 @@ try {
   Passo '1. instalação, rodada de uma pasta qualquer'
   $qualquer = Join-Path $T 'qualquer'; New-Item -ItemType Directory -Force -Path $qualquer | Out-Null
   Set-Location $qualquer
-  $c = Rodar 'log-instalar.txt' $Ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Raiz 'instalar.ps1')
+  # Como no irm | iex (rodado como arquivo, entraria no modo clone).
+  $c = Rodar 'log-instalar.txt' $Ps -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw -LiteralPath '$(Join-Path $Raiz 'instalar.ps1')' | Invoke-Expression; exit [int](-not `$?)"
   if ($c) { Get-Content (Join-Path $T 'log-instalar.txt'); throw "instalar.ps1 saiu com código $c" }
   Checar 'banco em .ia-skills\banco' { Test-Path (Join-Path (Join-Path (Join-Path $H '.ia-skills') 'banco') 'bin') }
   Checar 'comando em .ia-skills\bin' { Test-Path -LiteralPath $Ia }
@@ -123,6 +124,16 @@ try {
   if ($EhWindows) {
     Checar 'PATH do usuário limpo' { -not (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $bin) }
   }
+
+  Passo '7. instalar de dentro de um clone'
+  Set-Location $qualquer
+  $c = Rodar 'log-clone.txt' $Ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $src 'instalar.ps1')
+  if ($c) { Get-Content (Join-Path $T 'log-clone.txt'); throw "instalar.ps1 do clone saiu com código $c" }
+  Checar 'não baixa nada' { (Get-Content -Raw (Join-Path $T 'log-clone.txt')) -match 'Usando esta pasta como banco' }
+  Checar 'comando aponta para o clone' { (Get-Content -Raw -LiteralPath $Ia) -match [regex]::Escape($src) }
+  Checar '36 skills em .claude\skills' { (Contar $skillsClaude) -eq 36 }
+  Rodar 'log-remover2.txt' $Ia remover | Out-Null
+  Checar 'remover limpa' { (Contar $skillsClaude) -eq 0 }
 } finally {
   Set-Location ([IO.Path]::GetTempPath())
   Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue

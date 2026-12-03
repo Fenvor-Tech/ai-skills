@@ -1,16 +1,17 @@
-# Instalação do banco de skills de IA no Windows (PowerShell, já vem no Windows 10 e 11).
+# Instalação do banco de skills de IA no Windows (PowerShell 5.1+, já vem no Windows 10 e 11).
+# Roda em qualquer pasta, sem administrador, git nem gerenciador de pacotes.
 #
+# Repositório privado (pede um token do GitHub, que não aparece na tela):
+#   $env:IA_SKILLS_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'Token do GitHub' -AsSecureString)).Password; irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1 -Headers @{Authorization = "token $env:IA_SKILLS_TOKEN"} | iex
+#
+# Repositório público:
 #   irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1 | iex
 #
-# Pode rodar em qualquer pasta: o banco sempre vai para %USERPROFILE%\.ia-skills.
-# Não precisa de administrador, git nem gerenciador de pacotes.
+# De dentro de um clone (usa a própria pasta como banco, sem baixar nada):
+#   powershell -ExecutionPolicy Bypass -File instalar.ps1
 #
-# Com opções do instalador (as mesmas de `ia-skills instalar`):
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1))) --pacotes=ponytail,mattpocock
-#
-# Variáveis opcionais: IA_SKILLS_REPO (dono/repo), IA_SKILLS_RAMO,
-# IA_SKILLS_URL (URL completa do .zip, ou o caminho de um .zip já baixado),
-# IA_SKILLS_HOME (padrão %USERPROFILE%\.ia-skills).
+# Variáveis: IA_SKILLS_TOKEN (ou GITHUB_TOKEN), IA_SKILLS_REPO (dono/repo), IA_SKILLS_RAMO,
+# IA_SKILLS_URL (URL ou caminho de um .zip), IA_SKILLS_HOME (padrão %USERPROFILE%\.ia-skills).
 
 & {
   $ErrorActionPreference = 'Stop'
@@ -23,21 +24,38 @@
   $repo = 'Fenvor-Tech/ai-skills'; if ($env:IA_SKILLS_REPO) { $repo = $env:IA_SKILLS_REPO }
   $ramo = 'main'; if ($env:IA_SKILLS_RAMO) { $ramo = $env:IA_SKILLS_RAMO }
   $base = Join-Path $HOME '.ia-skills'; if ($env:IA_SKILLS_HOME) { $base = $env:IA_SKILLS_HOME }
-  $destino = Join-Path $base 'banco'; if ($env:IA_SKILLS_DIR) { $destino = $env:IA_SKILLS_DIR }
+  $token = $env:IA_SKILLS_TOKEN; if (-not $token) { $token = $env:GITHUB_TOKEN }
+  Remove-Item Env:IA_SKILLS_TOKEN -ErrorAction SilentlyContinue
+  # Pela API, o download aceita token (repositório privado).
+  $urlApi = "https://api.github.com/repos/$repo/zipball/$ramo"
+
+  # Rodado de dentro de um clone: o banco é a própria pasta.
+  $clone = ''
+  if (-not $env:IA_SKILLS_DIR -and $PSScriptRoot -and
+      (Test-Path -LiteralPath (Join-Path (Join-Path $PSScriptRoot 'lib') 'comum.sh')) -and
+      (Test-Path -LiteralPath (Join-Path (Join-Path $PSScriptRoot 'bin') 'ia-skills.ps1'))) { $clone = $PSScriptRoot }
+  $destino = Join-Path $base 'banco'
+  if ($env:IA_SKILLS_DIR) { $destino = $env:IA_SKILLS_DIR } elseif ($clone) { $destino = $clone }
   $bin = Join-Path $base 'bin'
   $arqOrigem = Join-Path $base 'origem'
   $url = $env:IA_SKILLS_URL
   if (-not $url -and (Test-Path -LiteralPath $arqOrigem)) { $url = (Get-Content -LiteralPath $arqOrigem -TotalCount 1).Trim() }
-  if (-not $url) { $url = "https://github.com/$repo/archive/refs/heads/$ramo.zip" }
+  if (-not $url) { if ($token) { $url = $urlApi } else { $url = "https://github.com/$repo/archive/refs/heads/$ramo.zip" } }
+
+  function Baixar($u, $arq, $tok) {
+    $h = @{}; if ($tok) { $h['Authorization'] = "token $tok" }
+    Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $arq -Headers $h
+  }
 
   Write-Host ''
   Write-Host 'Banco de skills de IA' -ForegroundColor White
-  Write-Host "  Instalando em: $destino"
-  Write-Host '  (o lugar é sempre esse, não importa em que pasta você rodou o comando)'
+  Write-Host "  Banco em: $destino"
   New-Item -ItemType Directory -Force -Path $base | Out-Null
 
   # 1. Baixar ou atualizar o banco
-  if (Test-Path -LiteralPath (Join-Path $destino '.git')) {
+  if ($clone) {
+    Write-Host '  Usando esta pasta como banco (sem baixar nada).'
+  } elseif (Test-Path -LiteralPath (Join-Path $destino '.git')) {
     $git = Get-Command git -ErrorAction SilentlyContinue
     if ($git) { Write-Host '  Atualizando com git pull...'; git -C $destino pull --quiet --ff-only }
     else { Write-Host '  Cópia feita com git, mas o git não está disponível: usando como está.' }
@@ -48,7 +66,24 @@
       $zip = Join-Path $tmp 'banco.zip'
       $local = Test-Path -LiteralPath $url -PathType Leaf
       if ($local) { Write-Host "  Usando o arquivo $url"; Copy-Item -LiteralPath $url -Destination $zip }
-      else { Write-Host "  Baixando $url"; Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip }
+      else {
+        Write-Host "  Baixando $url"
+        try { Baixar $url $zip $token }
+        catch {
+          # Sem token e com terminal: pode ser repositório privado. Pede o token e tenta pela API.
+          $interativo = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
+          if ($token -or $env:IA_SKILLS_URL -or -not $interativo) {
+            throw "não consegui baixar $url ($($_.Exception.Message)). Repositório privado? Use a instalação com token ou git clone (veja o README)."
+          }
+          Write-Host '  Não consegui baixar. Se o repositório é privado, cole um token do GitHub.'
+          $token = [Net.NetworkCredential]::new('', (Read-Host '  Token (não aparece na tela)' -AsSecureString)).Password
+          if (-not $token) { throw 'sem token, nada foi baixado' }
+          $url = $urlApi
+          Write-Host "  Baixando $url"
+          try { Baixar $url $zip $token } catch { throw "download falhou. O token tem acesso a ${repo}? ($($_.Exception.Message))" }
+        }
+      }
+      $token = $null
       $x = Join-Path $tmp 'x'
       # .NET direto, não Expand-Archive: aberto de dentro do PowerShell 7, o 5.1 carrega
       # o módulo de .zip do 7 e falha ("Cannot find an overload for ExtractToDirectory").
