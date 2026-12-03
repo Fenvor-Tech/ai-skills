@@ -528,10 +528,10 @@ Opcionais, em qualquer sistema:
 
 Cada pacote mantém a licença do autor original, no `LICENSE` da própria pasta, e o commit copiado fica em `ORIGEM.md`. As skills estão aqui **sem alterações**.
 
-- Cloudflare Security Audit: © Cloudflare, MIT
+- Cloudflare Security Audit: © Cloudflare, MIT.
 - Hallmark: © Together AI, MIT. As fotos listadas em `photos.json` mantêm cada uma a sua licença (CC0, domínio público, CC BY ou CC BY-SA)
-- Ponytail: © Dietrich Gebert, MIT
-- Impeccable: © Paul Bakaus, Apache-2.0 (veja `NOTICE.md` na pasta)
-- Matt Pocock Skills: © Matt Pocock, MIT
+- Ponytail: © Dietrich Gebert, MIT.
+- Impeccable: © Paul Bakaus, Apache-2.0 (veja `NOTICE.md` na pasta).
+- Matt Pocock Skills: © Matt Pocock, MIT.
 
 O código do banco (`instalar.sh`, `instalar.ps1`, `bin/`, `comandos/`, `lib/`, `modelos/`, `testes/`), os arquivos `pacote.conf` e `info.txt` e a documentação são © 2026 Bruno, sob a licença MIT (veja [LICENSE](LICENSE)). Essa licença não se aplica às skills dentro de `pacotes/`, que seguem a licença de cada autor.
