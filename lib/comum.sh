@@ -4,7 +4,7 @@
 #
 # Compatível com o bash 3.2 que vem no macOS: sem mapfile, sem arrays
 # associativos, sem `set -u` (array vazio quebra no 3.2), sem readlink -f.
-# O equivalente para Windows é o ia-skills.ps1; os dois leem os mesmos dados
+# O equivalente para Windows é o ai-skills.ps1; os dois leem os mesmos dados
 # (pacote.conf, info.txt, modelos/agents-cabecalho.md, modelos/sobreposicoes.txt).
 
 # Resolve links simbólicos sem readlink -f (que falta em macOS antigos).
@@ -21,9 +21,10 @@ caminho_real() {
 
 BANCO="$(cd "$(dirname "$(caminho_real "${BASH_SOURCE[0]}")")/.." && pwd -P)"
 PACOTES_DIR="$BANCO/pacotes"
-ESTADO_DIR="${IA_SKILLS_HOME:-$HOME/.ia-skills}"
+ESTADO_DIR="${AI_SKILLS_HOME:-$HOME/.ai-skills}"
 MANIFESTO="$ESTADO_DIR/instalado.txt"
-MARCADOR=".ia-skills-origem"   # arquivo dentro de cada skill copiada
+MARCADOR=".ai-skills-origem"   # arquivo dentro de cada skill copiada
+MARCADOR_ANTIGO=".ia-skills-origem"   # nome de antes da troca ia -> ai
 
 # Cores só quando a saída é um terminal.
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -64,7 +65,7 @@ listar_pacotes() {
 # Carrega os metadados de um pacote em variáveis.
 carregar_pacote() {
   local id="$1"
-  [ -f "$PACOTES_DIR/$id/pacote.conf" ] || erro_fatal "pacote desconhecido: $id (veja ia-skills info)"
+  [ -f "$PACOTES_DIR/$id/pacote.conf" ] || erro_fatal "pacote desconhecido: $id (veja ai-skills info)"
   PACOTE_ID="$id"
   NOME="$(conf1 "$id" NOME)"; REPO="$(conf1 "$id" REPO)"; AUTOR="$(conf1 "$id" AUTOR)"
   LICENCA="$(conf1 "$id" LICENCA)"; RESUMO="$(conf1 "$id" RESUMO)"
@@ -136,7 +137,7 @@ verificar_skill() {
 # Verificação extra declarada no pacote.conf (EXIGE, NODE_TESTE, DICA).
 # Imprime linhas com prefixo OK:, FALHA:, DET:, AVISO: ou DICA:.
 # Os testes do próprio autor (NODE_TESTE) checam o código dele, não a cópia no banco.
-# Se falham neste sistema, viram aviso; com ESTRITO=1 (ia-skills instalar
+# Se falham neste sistema, viram aviso; com ESTRITO=1 (ai-skills instalar
 # --apenas-verificar, usado por quem mantém o banco) contam como erro.
 verificar_extra_pacote() {
   local id="$1" dir="$PACOTES_DIR/$1" linha desc args saida falhou=0 testes
@@ -198,39 +199,46 @@ origem_para_agente() {
   if [ "$agente" = agents ] && [ -d "$alt" ]; then echo "$alt"; else echo "$dir"; fi
 }
 
-# Marcador de um arquivo copiado: arquivo oculto ao lado (.<nome>.ia-skills-origem).
+# Marcador de um arquivo copiado: arquivo oculto ao lado (.<nome>.ai-skills-origem).
 marcador_de_arquivo() { echo "$(dirname "$1")/.$(basename "$1")$MARCADOR"; }
 
 # Apaga um item colocado pelo banco e o seu marcador.
-apagar_nosso() { rm -rf "$1" "$(marcador_de_arquivo "$1")"; }
+apagar_nosso() {
+  rm -rf "$1" "$(marcador_de_arquivo "$1")" "$(dirname "$1")/.$(basename "$1")$MARCADOR_ANTIGO"
+}
 
 # Verdadeiro se o caminho foi posto ali por este banco (link para cá ou cópia marcada).
 eh_nosso() {
   local alvo="$1" real
   if [ -L "$alvo" ]; then
     real="$(readlink "$alvo")"
-    case "$real" in "$BANCO"/*) return 0 ;; esac
+    # Também os links da instalação antiga, de antes da troca ia -> ai.
+    case "$real" in "$BANCO"/*|*/.ia-skills/banco/*) return 0 ;; esac
     return 1
   fi
-  [ -e "$alvo/$MARCADOR" ] || [ -e "$(marcador_de_arquivo "$alvo")" ]
+  [ -e "$alvo/$MARCADOR" ] || [ -e "$(marcador_de_arquivo "$alvo")" ] ||
+    [ -e "$alvo/$MARCADOR_ANTIGO" ] || [ -e "$(dirname "$alvo")/.$(basename "$alvo")$MARCADOR_ANTIGO" ]
 }
 
 # Coloca $origem em $destino (link ou cópia). Respeita o que não é nosso.
-# Uso: colocar <origem> <destino> <modo link|copia> <forcar 0|1>
+# Uso: colocar <origem> <destino> <modo link|copia>
 # Retorna 0 instalado, 2 pulado.
+# Uma skill de mesmo nome que não veio do banco (instalador oficial, cópia manual)
+# é assumida: a original vai para o backup, com o caminho completo, e entra a do banco.
+ASSUMIDAS=()
+BACKUP_EXEC=""
 colocar() {
-  local origem="$1" destino="$2" modo="$3" forcar="$4" bkp
+  local origem="$1" destino="$2" modo="$3" bkp
   mkdir -p "$(dirname "$destino")"
   if [ -e "$destino" ] || [ -L "$destino" ]; then
     if eh_nosso "$destino"; then
       apagar_nosso "$destino"
-    elif [ "$forcar" = 1 ]; then
-      bkp="$ESTADO_DIR/backup/$(date +%Y%m%d-%H%M%S)"
+    else
+      [ -n "$BACKUP_EXEC" ] || BACKUP_EXEC="$ESTADO_DIR/backup/$(date +%Y%m%d-%H%M%S)"
+      bkp="$BACKUP_EXEC$(dirname "$destino")"
       mkdir -p "$bkp"
       mv "$destino" "$bkp/"
-      aviso "existente movido para $bkp/$(basename "$destino")"
-    else
-      return 2
+      ASSUMIDAS+=("$destino")
     fi
   fi
   if [ "$modo" = link ]; then
@@ -239,9 +247,9 @@ colocar() {
     cp -R "$origem" "$destino"
     # Só o caminho relativo: a cópia pode ir para o git de um projeto.
     if [ -d "$destino" ]; then
-      printf 'ia-skills %s\n' "${origem#"$BANCO"/}" > "$destino/$MARCADOR"
+      printf 'ai-skills %s\n' "${origem#"$BANCO"/}" > "$destino/$MARCADOR"
     else
-      printf 'ia-skills %s\n' "${origem#"$BANCO"/}" > "$(marcador_de_arquivo "$destino")"
+      printf 'ai-skills %s\n' "${origem#"$BANCO"/}" > "$(marcador_de_arquivo "$destino")"
     fi
   fi
   return 0
@@ -257,11 +265,11 @@ resolver_pacotes() {
   done
 }
 
-# Verdadeiro se o comando ia-skills deste banco está disponível no terminal.
+# Verdadeiro se o comando ai-skills deste banco está disponível no terminal.
 tem_comando_ia_skills() {
   local c
-  c="$(command -v ia-skills 2>/dev/null)" && [ "$(caminho_real "$c")" = "$BANCO/bin/ia-skills" ] && return 0
-  [ -L "$ESTADO_DIR/bin/ia-skills" ] && [ "$(caminho_real "$ESTADO_DIR/bin/ia-skills")" = "$BANCO/bin/ia-skills" ]
+  c="$(command -v ai-skills 2>/dev/null)" && [ "$(caminho_real "$c")" = "$BANCO/bin/ai-skills" ] && return 0
+  [ -L "$ESTADO_DIR/bin/ai-skills" ] && [ "$(caminho_real "$ESTADO_DIR/bin/ai-skills")" = "$BANCO/bin/ai-skills" ]
 }
 
 # Pacotes com pelo menos uma skill instalada globalmente.
@@ -274,4 +282,12 @@ pacotes_instalados() {
       fi
     done < <(listar_skills "$id" 1)
   done
+}
+
+# Resumo das skills que já existiam e foram assumidas pelo banco.
+mostrar_assumidas() {
+  [ ${#ASSUMIDAS[@]} -gt 0 ] || return 0
+  aviso "${#ASSUMIDAS[@]} item(ns) já existiam por fora do banco e foram assumidos por ele:"
+  local p; for p in "${ASSUMIDAS[@]}"; do printf '      %s\n' "$p"; done
+  printf '    As versões anteriores estão em %s\n' "$BACKUP_EXEC"
 }

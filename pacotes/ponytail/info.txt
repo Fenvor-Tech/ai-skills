@@ -15,9 +15,9 @@
 $ponytail · $ponytail-review · $ponytail-audit :: no Codex, troque / por $
 
 ## Como o banco ativa
-- O ia-skills iniciar põe as regras compactas (AGENTS.md original) no AGENTS.md do projeto. Assim ficam sempre ativas em qualquer agente.
+- O ai-skills iniciar põe as regras compactas (AGENTS.md original) no AGENTS.md do projeto. Assim ficam sempre ativas em qualquer agente.
 - Sem os hooks do plugin oficial, o nível escolhido vale só na conversa atual.
-- Para ter níveis persistentes e a "band" de custo no Claude Code, instale o plugin oficial (ia-skills instalar --oficial mostra como).
+- Para ter níveis persistentes e a "band" de custo no Claude Code, instale o plugin oficial (ai-skills instalar --oficial mostra como).
 
 ## A escada (o que ele tenta antes de escrever código)
 1. precisa existir? · 2. já tem no código? · 3. biblioteca padrão? · 4. recurso da plataforma? · 5. dependência já instalada? · 6. uma linha? · 7. só então, o mínimo

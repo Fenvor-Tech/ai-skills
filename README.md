@@ -20,72 +20,48 @@ Cinco coleções de skills para agentes de código num repositório só, com um 
 
 Rode em **qualquer pasta**, **sem administrador** (nada de `sudo`). Não precisa instalar nada antes.
 
-### Com token do GitHub (repositório privado, sem git)
-
-**1. Crie um token**, uma vez: [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new)
-
-- **Resource owner:** `Fenvor-Tech`
-- **Repository access:** *Only select repositories* → `ai-skills`
-- **Permissions → Contents:** *Read-only*
-
-Se a organização não permitir esse tipo de token, use um [token clássico](https://github.com/settings/tokens/new) com a permissão `repo`.
-
-**2. Rode o comando do seu sistema.** Ele pede o token, que não aparece na tela enquanto você cola.
-
 Linux e macOS (Terminal):
 
 ```bash
-printf 'Token do GitHub: '; read -rs T; echo; curl -fsSL -H "Authorization: token $T" https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.sh | IA_SKILLS_TOKEN="$T" bash; unset T
+curl -fsSL https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.sh | bash
 ```
 
 Windows (PowerShell):
 
 ```powershell
-$env:IA_SKILLS_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'Token do GitHub' -AsSecureString)).Password; irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1 -Headers @{Authorization = "token $env:IA_SKILLS_TOKEN"} | iex
+irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1 | iex
 ```
 
-O token não fica salvo. O `ia-skills atualizar` pede de novo quando precisar.
+Se alguma skill já estiver instalada por outro caminho (instalador oficial, cópia manual), o banco assume ela. A versão anterior fica guardada em `~/.ai-skills/backup`, e você não precisa procurar nem apagar nada.
 
 ### Com git clone
 
 ```bash
 git clone https://github.com/Fenvor-Tech/ai-skills.git
 cd ai-skills
-bash instalar.sh                                     # Linux e macOS
+bash instalar.sh                                        # Linux e macOS
 powershell -ExecutionPolicy Bypass -File instalar.ps1   # Windows
 ```
 
-- **A pasta do clone vira o banco.** Não mova nem apague essa pasta depois.
-- **`ia-skills atualizar`** faz `git pull`.
-- **Login:** no Windows, o Git for Windows abre o navegador para entrar no GitHub. No macOS, o login fica salvo nas Chaves. No Linux, o git pede usuário e senha: na senha, cole um **token**, porque o GitHub não aceita a senha da conta.
-
-### Se o repositório for público
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.sh | bash       # Linux e macOS
-```
-
-```powershell
-irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1 | iex             # Windows
-```
+A pasta do clone vira o banco: não mova nem apague essa pasta depois. O `ai-skills atualizar` faz `git pull`.
 
 ### Onde fica cada coisa
 
 | | Linux e macOS | Windows |
 |---|---|---|
-| Banco (sem clone) | `~/.ia-skills/banco` | `%USERPROFILE%\.ia-skills\banco` |
-| Comando `ia-skills` | `~/.ia-skills/bin`, no PATH | `%USERPROFILE%\.ia-skills\bin`, no PATH do usuário |
+| Banco (sem clone) | `~/.ai-skills/banco` | `%USERPROFILE%\.ai-skills\banco` |
+| Comando `ai-skills` | `~/.ai-skills/bin`, no PATH | `%USERPROFILE%\.ai-skills\bin`, no PATH do usuário |
 | Skills do Claude Code | `~/.claude/skills` | `%USERPROFILE%\.claude\skills` |
 | Skills de Codex, Cursor, OpenCode, Gemini e Copilot | `~/.agents/skills` | `%USERPROFILE%\.agents\skills` |
 
 ### Depois de instalar
 
-1. **Feche e abra o terminal** para o comando `ia-skills` passar a existir.
+1. **Feche e abra o terminal** para o comando `ai-skills` passar a existir.
 2. **Reinicie o agente** para ele carregar as skills.
 3. **Em cada projeto**, dentro da pasta dele:
 
    ```bash
-   ia-skills iniciar
+   ai-skills iniciar
    ```
 
 4. **No agente, uma vez por projeto:**
@@ -98,11 +74,11 @@ irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1 | 
 
 | Comando | O que faz |
 |---|---|
-| `ia-skills iniciar` | Prepara o projeto da pasta atual: põe o mapa das skills no `AGENTS.md`, faz o `CLAUDE.md` importá-lo e ajusta o `.gitignore`. Rodar de novo atualiza sem duplicar |
-| `ia-skills info [pacote\|skill]` | Mostra os comandos e prompts de cada skill |
-| `ia-skills instalar [opções]` | Verifica e instala as skills de novo |
-| `ia-skills atualizar` | Baixa a versão nova e reinstala com as mesmas opções |
-| `ia-skills remover` | Desinstala as skills e o comando |
+| `ai-skills iniciar` | Prepara o projeto da pasta atual: põe o mapa das skills no `AGENTS.md`, faz o `CLAUDE.md` importá-lo e ajusta o `.gitignore`. Rodar de novo atualiza sem duplicar |
+| `ai-skills info [pacote\|skill]` | Mostra os comandos e prompts de cada skill |
+| `ai-skills instalar [opções]` | Verifica e instala as skills de novo |
+| `ai-skills atualizar` | Baixa a versão nova e reinstala com as mesmas opções |
+| `ai-skills remover` | Desinstala as skills e o comando |
 
 **Opções do `instalar`:**
 
@@ -113,11 +89,11 @@ irm https://raw.githubusercontent.com/Fenvor-Tech/ai-skills/main/instalar.ps1 | 
 | `--extras` | Inclui os extras do Matt Pocock |
 | `--agentes=claude,agents` | Para onde instalar (padrão: os agentes detectados) |
 | `--modo=copia` | Copia em vez de criar links para o banco |
-| `--forcar` | Substitui uma skill de mesmo nome que não veio do banco (a original vai para `~/.ia-skills/backup`) |
+| `--forcar` | Instala mesmo se a verificação encontrar problemas |
 | `--remover` | Desinstala as skills |
 | `--apenas-verificar` | Só verifica |
 
-Para ficar só com alguns pacotes: `ia-skills instalar --remover` e depois `ia-skills instalar --pacotes=...`.
+Para ficar só com alguns pacotes: `ai-skills instalar --remover` e depois `ai-skills instalar --pacotes=...`.
 
 **Opções do `iniciar`:**
 
@@ -153,7 +129,7 @@ Auditoria de segurança em 6 fases: reconhecimento, caça guiada por cobertura, 
 - **Domínios com prompts próprios:** IA e LLM, web e autenticação, client-side, supply chain, cloud, RPC e mensageria, esgotamento de recursos, isolamento de dados, desktop e mobile, memória e binários.
 
 ```bash
-ia-skills instalar --pacotes=cloudflare
+ai-skills instalar --pacotes=cloudflare
 npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit --global   # oficial
 ```
 
@@ -176,8 +152,8 @@ Design de páginas novas que não parecem feitas por IA. Escolhe entre 50 temas,
 | `keep the layout` / `polish` | No redesign: troca só o visual / corrige só o que parece gerado |
 
 ```bash
-node ~/.ia-skills/banco/pacotes/hallmark/skills/hallmark/scripts/sloplint.mjs <pasta> --render   # linter (precisa de puppeteer-core e Chrome)
-ia-skills instalar --pacotes=hallmark
+node ~/.ai-skills/banco/pacotes/hallmark/skills/hallmark/scripts/sloplint.mjs <pasta> --render   # linter (precisa de puppeteer-core e Chrome)
+ai-skills instalar --pacotes=hallmark
 npx skills add nutlope/hallmark -g                                                              # oficial
 ```
 
@@ -185,7 +161,7 @@ npx skills add nutlope/hallmark -g                                              
 
 [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) · 6 skills · MIT
 
-O dev sênior que troca 50 linhas por uma: antes de escrever código, procura se já existe no projeto, na biblioteca padrão ou na plataforma. Nunca corta validação, tratamento de erro, segurança ou acessibilidade. O `ia-skills iniciar` deixa as regras sempre ativas pelo `AGENTS.md`.
+O dev sênior que troca 50 linhas por uma: antes de escrever código, procura se já existe no projeto, na biblioteca padrão ou na plataforma. Nunca corta validação, tratamento de erro, segurança ou acessibilidade. O `ai-skills iniciar` deixa as regras sempre ativas pelo `AGENTS.md`.
 
 | Comando | Efeito |
 |---|---|
@@ -197,7 +173,7 @@ O dev sênior que troca 50 linhas por uma: antes de escrever código, procura se
 | `/ponytail-help` | Referência rápida |
 
 ```bash
-ia-skills instalar --pacotes=ponytail
+ai-skills instalar --pacotes=ponytail
 # oficial no Claude Code (níveis persistentes e contador de custo):
 #   /plugin marketplace add DietrichGebert/ponytail
 #   /plugin install ponytail@ponytail
@@ -220,7 +196,7 @@ Vocabulário de design para melhorar interfaces que já existem. Formato: `/impe
 
 ```bash
 npx impeccable detect src/                 # detector de "AI slop", sem agente (aceita URL e --sarif)
-ia-skills instalar --pacotes=impeccable
+ai-skills instalar --pacotes=impeccable
 npx impeccable install                     # oficial, inclui o hook que roda o detector a cada edição
 ```
 
@@ -253,7 +229,7 @@ Skills pequenas para engenharia de verdade. Primeiro, uma vez por projeto: **`/s
 **Extras** (`--extras`): `git-guardrails-claude-code`, `setup-pre-commit`, `migrate-to-shoehorn`, `scaffold-exercises` e skills em beta (`chief-of-staff`, `loop-me`, `software-factory`, entre outras).
 
 ```bash
-ia-skills instalar --pacotes=mattpocock
+ai-skills instalar --pacotes=mattpocock
 claude plugin install mattpocock-skills@claude-plugins-official   # oficial, Claude Code
 npx skills@latest add mattpocock/skills -a <agente>               # oficial, outros agentes
 ```
@@ -262,7 +238,7 @@ npx skills@latest add mattpocock/skills -a <agente>               # oficial, out
 
 ## Quando usar qual
 
-O `ia-skills iniciar` grava estas regras no `AGENTS.md`:
+O `ai-skills iniciar` grava estas regras no `AGENTS.md`:
 
 | Situação | Use |
 |---|---|
@@ -289,13 +265,11 @@ Opcional: **Node 18+** (validadores do Cloudflare, scripts do Hallmark) e **git*
 
 | Problema | Solução |
 |---|---|
-| `404` ao instalar | O repositório é privado: use a instalação com token ou com git clone |
-| `Authentication failed` no git | O GitHub não aceita a senha da conta: na senha, cole um token |
-| `ia-skills: comando não encontrado` | Feche e abra o terminal. No fish: `fish_add_path ~/.ia-skills/bin` |
+| `ai-skills: comando não encontrado` | Feche e abra o terminal. No fish: `fish_add_path ~/.ai-skills/bin` |
+| Instalei quando o comando era `ia-skills` | Rode o comando de instalação de novo: ele move tudo para `~/.ai-skills` e troca o comando. Depois, `ai-skills iniciar` nos projetos atualiza o bloco do `AGENTS.md` |
 | Windows: "execução de scripts desabilitada" | Rode o `.ps1` com `powershell -ExecutionPolicy Bypass -File <arquivo>` |
-| Skills não aparecem no agente | Reinicie o agente e confira com `ia-skills info` |
-| Skills em dobro | Você tem o plugin oficial e o pacote do banco: remova um dos dois |
-| "já existe e não veio do banco" | Uma skill com o mesmo nome foi instalada por outro caminho. Use `--forcar` para trocar |
+| Skills não aparecem no agente | Reinicie o agente e confira com `ai-skills info` |
+| Skills em dobro | Você tem o plugin oficial do Claude Code e o pacote do banco: desinstale o plugin (`/plugin`) ou tire o pacote do banco |
 
 ---
 

@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Raiz = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $Ps = (Get-Process -Id $PID).Path
-$T = Join-Path ([IO.Path]::GetTempPath()) ('ia-skills-teste-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$T = Join-Path ([IO.Path]::GetTempPath()) ('ai-skills-teste-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $script:Falhas = 0
 
 function Passo($t) { Write-Host ''; Write-Host "== $t" -ForegroundColor White }
@@ -35,7 +35,7 @@ function Rodar($log) {  # Rodar <log> <comando> <args...>: guarda a saída; most
 try {
   New-Item -ItemType Directory -Force -Path $T | Out-Null
   $env:HOME = Join-Path $T 'home'; $env:USERPROFILE = $env:HOME
-  foreach ($v in 'IA_SKILLS_HOME', 'IA_SKILLS_DIR', 'IA_SKILLS_REPO') { Remove-Item "env:$v" -ErrorAction SilentlyContinue }
+  foreach ($v in 'AI_SKILLS_HOME', 'AI_SKILLS_DIR', 'AI_SKILLS_REPO') { Remove-Item "env:$v" -ErrorAction SilentlyContinue }
   New-Item -ItemType Directory -Force -Path $env:HOME | Out-Null
 
   # A pasta pessoal que um PowerShell novo enxerga.
@@ -48,20 +48,24 @@ try {
   }
   $EhWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($IsWindows -eq $true)
   foreach ($d in '.claude', '.codex') { New-Item -ItemType Directory -Force -Path (Join-Path $H $d) | Out-Null }
+  # Uma skill instalada antes por fora do banco (como faria o instalador oficial).
+  $fora = Join-Path (Join-Path (Join-Path $H '.claude') 'skills') 'tdd'
+  New-Item -ItemType Directory -Force -Path $fora | Out-Null
+  Set-Content -LiteralPath (Join-Path $fora 'SKILL.md') -Value "---`nname: tdd`ndescription: versão de fora`n---"
   $skillsClaude = Join-Path (Join-Path $H '.claude') 'skills'
   $skillsAgents = Join-Path (Join-Path $H '.agents') 'skills'
-  $bin = Join-Path (Join-Path $H '.ia-skills') 'bin'
-  if ($EhWindows) { $Ia = Join-Path $bin 'ia-skills.cmd' } else { $Ia = Join-Path $bin 'ia-skills' }
+  $bin = Join-Path (Join-Path $H '.ai-skills') 'bin'
+  if ($EhWindows) { $Ia = Join-Path $bin 'ai-skills.cmd' } else { $Ia = Join-Path $bin 'ai-skills' }
 
   # O "download": um .zip desta pasta, igual ao que o GitHub gera.
-  $src = Join-Path (Join-Path $T 'src') 'ia-skills-main'
+  $src = Join-Path (Join-Path $T 'src') 'ai-skills-main'
   New-Item -ItemType Directory -Force -Path (Split-Path $src) | Out-Null
   Copy-Item -LiteralPath $Raiz -Destination $src -Recurse
   Remove-Item -LiteralPath (Join-Path $src '.git') -Recurse -Force -ErrorAction SilentlyContinue
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $zip = Join-Path $T 'banco.zip'
   [IO.Compression.ZipFile]::CreateFromDirectory($src, $zip, [IO.Compression.CompressionLevel]::Fastest, $true)
-  $env:IA_SKILLS_URL = $zip
+  $env:AI_SKILLS_URL = $zip
 
   Passo '1. instalação, rodada de uma pasta qualquer'
   $qualquer = Join-Path $T 'qualquer'; New-Item -ItemType Directory -Force -Path $qualquer | Out-Null
@@ -69,14 +73,17 @@ try {
   # Como no irm | iex (rodado como arquivo, entraria no modo clone).
   $c = Rodar 'log-instalar.txt' $Ps -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw -LiteralPath '$(Join-Path $Raiz 'instalar.ps1')' | Invoke-Expression; exit [int](-not `$?)"
   if ($c) { Get-Content (Join-Path $T 'log-instalar.txt'); throw "instalar.ps1 saiu com código $c" }
-  Checar 'banco em .ia-skills\banco' { Test-Path (Join-Path (Join-Path (Join-Path $H '.ia-skills') 'banco') 'bin') }
-  Checar 'comando em .ia-skills\bin' { Test-Path -LiteralPath $Ia }
+  Checar 'banco em .ai-skills\banco' { Test-Path (Join-Path (Join-Path (Join-Path $H '.ai-skills') 'banco') 'bin') }
+  Checar 'comando em .ai-skills\bin' { Test-Path -LiteralPath $Ia }
   if ($EhWindows) {
     Checar 'bin no PATH do usuário' { ([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $bin }
   }
   Checar '36 skills em .claude\skills' { (Contar $skillsClaude) -eq 36 }
   Checar '36 skills em .agents\skills' { (Contar $skillsAgents) -eq 36 }
   Checar 'verificação concluída' { (Get-Content -Raw (Join-Path $T 'log-instalar.txt')) -match 'verificadas' }
+  Checar 'skill que já existia foi assumida pelo banco' { [bool](Get-Item -LiteralPath $fora -Force).LinkType }
+  Checar 'a original foi para o backup' { [bool](Get-ChildItem -LiteralPath (Join-Path (Join-Path $H '.ai-skills') 'backup') -Recurse -Force -Filter SKILL.md | Where-Object { $_.FullName -match '[\\/]\.claude[\\/]skills[\\/]tdd[\\/]' }) }
+  Checar 'o aviso lista a skill assumida' { (Get-Content -Raw (Join-Path $T 'log-instalar.txt')) -match 'assumidos' }
   # Mostra o log se algo falhou ou se testes de algum autor não passam neste sistema.
   $log = Get-Content -Raw (Join-Path $T 'log-instalar.txt')
   if ($script:Falhas -or $log -match 'falharam neste sistema') { Write-Host '  --- log da instalação'; Write-Host $log }
@@ -87,7 +94,7 @@ try {
   Set-Content -LiteralPath AGENTS.md -Value "# Meu projeto`n`nRegras minhas."
   $c = Rodar 'log-iniciar.txt' $Ia iniciar
   if ($c) { Get-Content (Join-Path $T 'log-iniciar.txt'); throw "iniciar saiu com código $c" }
-  Checar 'bloco no AGENTS.md' { (Get-Content -Raw AGENTS.md) -match 'ia-skills:inicio' }
+  Checar 'bloco no AGENTS.md' { (Get-Content -Raw AGENTS.md) -match 'ai-skills:inicio' }
   Checar 'conteúdo do usuário mantido' { (Get-Content -Raw AGENTS.md) -match 'Regras minhas\.' }
   Checar 'CLAUDE.md importa o AGENTS.md' { (Get-Content -Raw CLAUDE.md) -match '@AGENTS\.md' }
   $antes = (Get-FileHash AGENTS.md).Hash + (Get-FileHash CLAUDE.md).Hash
@@ -116,7 +123,7 @@ try {
 
   Passo '6. remover'
   Rodar 'log-remover-proj.txt' $Ia iniciar --remover | Out-Null
-  Checar 'bloco tirado do AGENTS.md' { -not ((Get-Content -Raw AGENTS.md) -match 'ia-skills:inicio') }
+  Checar 'bloco tirado do AGENTS.md' { -not ((Get-Content -Raw AGENTS.md) -match 'ai-skills:inicio') }
   Checar 'CLAUDE.md criado pelo banco apagado' { -not (Test-Path CLAUDE.md) }
   Rodar 'log-remover.txt' $Ia remover | Out-Null
   Checar 'skills removidas' { (Contar $skillsClaude) -eq 0 }

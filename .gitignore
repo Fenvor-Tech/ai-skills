@@ -11,3 +11,7 @@ desktop.ini
 # Dependências e logs (scripts do Hallmark e do Impeccable, se rodados aqui)
 node_modules/
 *.log
+
+# Configuração local de agentes (skills de projeto, ferramentas)
+.claude/
+.agents/

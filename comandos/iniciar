@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# ia-skills iniciar — prepara um projeto para usar as skills
-# do banco. Linux e macOS; no Windows o mesmo comando é feito pelo ia-skills.ps1.
+# ai-skills iniciar — prepara um projeto para usar as skills
+# do banco. Linux e macOS; no Windows o mesmo comando é feito pelo ai-skills.ps1.
 set -eo pipefail
 source "$(dirname "$0")/../lib/comum.sh"
 
 ajuda() {
   cat <<EOF
-${C_NEG}Uso:${C_RESET} ia-skills iniciar [caminho-do-projeto] [opções]
+${C_NEG}Uso:${C_RESET} ai-skills iniciar [caminho-do-projeto] [opções]
 
 Prepara um projeto para as skills do banco:
   • escreve um bloco no AGENTS.md (lido por Codex, Cursor, OpenCode, Gemini...)
@@ -46,7 +46,7 @@ done
 [ -z "$PROJ" ] && PROJ="$PWD"
 [ -d "$PROJ" ] || erro_fatal "pasta não existe: $PROJ"
 PROJ="$(cd "$PROJ" && pwd -P)"
-[ "$PROJ" = "$BANCO" ] && erro_fatal "esta é a pasta do banco. Rode dentro do projeto (cd /caminho/do/projeto && ia-skills iniciar)"
+[ "$PROJ" = "$BANCO" ] && erro_fatal "esta é a pasta do banco. Rode dentro do projeto (cd /caminho/do/projeto && ai-skills iniciar)"
 [ "$PROJ" = "$(cd "$HOME" && pwd -P)" ] && erro_fatal "esta é a sua pasta pessoal, não um projeto. Entre na pasta do projeto: cd /caminho/do/projeto"
 
 # Sem --pacotes: os pacotes já instalados nesta máquina (ou todos, se nenhum).
@@ -60,17 +60,17 @@ IFS=',' read -r -a LISTA_AGENTES <<< "$AGENTES"
 for a in "${LISTA_AGENTES[@]}"; do pasta_agente "$a" >/dev/null; done
 tem() { local i; for i in "${IDS[@]}"; do [ "$i" = "$1" ] && return 0; done; return 1; }
 
-INI="<!-- ia-skills:inicio · gerado pelo banco ia-skills; edite fora deste bloco -->"
-FIM="<!-- ia-skills:fim -->"
+INI="<!-- ai-skills:inicio · gerado pelo banco ai-skills; edite fora deste bloco -->"
+FIM="<!-- ai-skills:fim -->"
 
 # Troca o bloco gerenciado de um arquivo pelo conteúdo de $2 (vazio = remove).
 escrever_bloco() {
   local arq="$1" conteudo="$2" tmp
   tmp="$(mktemp)"
-  if [ -f "$arq" ] && grep -qF "ia-skills:inicio" "$arq"; then
+  if [ -f "$arq" ] && grep -qE "(ai|ia)-skills:inicio" "$arq"; then
     NOVO="$conteudo" awk '
-      /ia-skills:inicio/ { pulando=1; if (ENVIRON["NOVO"] != "") print ENVIRON["NOVO"]; next }
-      /ia-skills:fim/ && pulando { pulando=0; next }
+      /(ai|ia)-skills:inicio/ { pulando=1; if (ENVIRON["NOVO"] != "") print ENVIRON["NOVO"]; next }
+      /(ai|ia)-skills:fim/ && pulando { pulando=0; next }
       !pulando' "$arq" > "$tmp"
   else
     [ -z "$conteudo" ] && { rm -f "$tmp"; return 0; }
@@ -87,7 +87,7 @@ printf '%sIniciando skills em%s %s\n' "$C_NEG" "$C_RESET" "$PROJ"
 if [ "$REMOVER" = 1 ]; then
   titulo "Desfazendo"
   for arq in AGENTS.md CLAUDE.md; do
-    if [ -f "$PROJ/$arq" ] && grep -qF "ia-skills:inicio" "$PROJ/$arq"; then
+    if [ -f "$PROJ/$arq" ] && grep -qE "(ai|ia)-skills:inicio" "$PROJ/$arq"; then
       escrever_bloco "$PROJ/$arq" ""; ok "bloco removido de $arq"
     fi
   done
@@ -116,17 +116,17 @@ if [ "$LOCAL" = 1 ]; then
       carregar_pacote "$id"
       while IFS= read -r d; do
         [ -n "$d" ] || continue
-        if colocar "$(origem_para_agente "$id" "$d" "$agente")" "$pasta/$(basename "$d")" copia 0; then n=$((n + 1))
-        else aviso "já existe e não veio do banco: ${pasta#"$PROJ"/}/$(basename "$d")"; fi
+        colocar "$(origem_para_agente "$id" "$d" "$agente")" "$pasta/$(basename "$d")" copia; n=$((n + 1))
       done < <(listar_skills "$id" "$EXTRAS_ON")
       if [ "$agente" = claude ] && [ -d "$PACOTES_DIR/$id/claude-agents" ]; then
         for ag in "$PACOTES_DIR/$id/claude-agents"/*.md; do
-          colocar "$ag" "$PROJ/.claude/agents/$(basename "$ag")" copia 0 || true
+          colocar "$ag" "$PROJ/.claude/agents/$(basename "$ag")" copia
         done
       fi
     done
     ok "$n skill(s) em ${pasta#"$PROJ"/}"
   done
+  mostrar_assumidas
 else
   titulo "1. Conferindo a instalação"
   faltando=""
@@ -140,7 +140,7 @@ else
   if [ -z "$faltando" ]; then
     ok "todas as skills escolhidas estão instaladas"
   else
-    if tem_comando_ia_skills; then cmd_inst="ia-skills instalar"; else cmd_inst="$BANCO/bin/ia-skills instalar"; fi
+    if tem_comando_ia_skills; then cmd_inst="ai-skills instalar"; else cmd_inst="$BANCO/bin/ai-skills instalar"; fi
     aviso "não instaladas:$faltando"
     aviso "rode $cmd_inst, ou use --local para copiá-las para o projeto"
   fi
@@ -148,7 +148,7 @@ fi
 
 # ------------------------------------------------------- 2. AGENTS.md
 # O conteúdo vem dos dados: modelos/agents-cabecalho.md, BLOCO= de cada pacote,
-# modelos/sobreposicoes.txt e REGRAS= (o mesmo que o ia-skills.ps1 lê no Windows).
+# modelos/sobreposicoes.txt e REGRAS= (o mesmo que o ai-skills.ps1 lê no Windows).
 gerar_bloco() {
   local id linha pacs ok_linha p arq tit ign
   echo "$INI"
@@ -190,12 +190,14 @@ gerar_bloco() {
 }
 
 titulo "2. AGENTS.md e CLAUDE.md"
-ja_tinha=0; grep -qF "ia-skills:inicio" "$PROJ/AGENTS.md" 2>/dev/null && ja_tinha=1
+ja_tinha=0; grep -qE "(ai|ia)-skills:inicio" "$PROJ/AGENTS.md" 2>/dev/null && ja_tinha=1
 escrever_bloco "$PROJ/AGENTS.md" "$(gerar_bloco)"
 if [ "$ja_tinha" = 1 ]; then ok "AGENTS.md: bloco atualizado"; else ok "AGENTS.md: bloco adicionado"; fi
 
 # O Claude Code lê CLAUDE.md, não AGENTS.md: um import resolve sem duplicar texto.
-if grep -v "ia-skills:" "$PROJ/CLAUDE.md" 2>/dev/null | grep -E '^@(\./)?AGENTS\.md[[:space:]]*$' >/dev/null; then
+# (Um bloco com o marcador antigo, ia-skills, é sempre reescrito com o novo.)
+if ! grep -qF "ia-skills:inicio" "$PROJ/CLAUDE.md" 2>/dev/null &&
+   grep -v "ai-skills:" "$PROJ/CLAUDE.md" 2>/dev/null | grep -E '^@(\./)?AGENTS\.md[[:space:]]*$' >/dev/null; then
   ok "CLAUDE.md já importa o AGENTS.md"
 else
   escrever_bloco "$PROJ/CLAUDE.md" "$INI
@@ -237,8 +239,8 @@ if [ -n "$(echo "$prontos" | tr -d '[:space:]')" ]; then
   printf '\n  %sJá funcionam sem configurar:%s\n' "$C_NEG" "$C_RESET"
   while IFS= read -r linha; do [ -n "$linha" ] && printf '    • %s\n' "$linha"; done <<< "$prontos"
 fi
-if tem_comando_ia_skills; then cmd_info="ia-skills info"; else cmd_info="$BANCO/bin/ia-skills info"; fi
+if tem_comando_ia_skills; then cmd_info="ai-skills info"; else cmd_info="$BANCO/bin/ai-skills info"; fi
 printf '\n  Ver todos os comandos: %s%s%s\n' "$C_NEG" "$cmd_info" "$C_RESET"
 if [ "$LOCAL" = 1 ]; then
-  printf '  %sAs cópias locais vão para o git do projeto. Para atualizá-las: ia-skills atualizar e ia-skills iniciar --local de novo.%s\n' "$C_DIM" "$C_RESET"
+  printf '  %sAs cópias locais vão para o git do projeto. Para atualizá-las: ai-skills atualizar e ai-skills iniciar --local de novo.%s\n' "$C_DIM" "$C_RESET"
 fi

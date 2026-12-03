@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# ia-skills instalar — verifica e instala as skills
+# ai-skills instalar — verifica e instala as skills
 # do banco para os agentes desta máquina. Linux e macOS; no Windows o mesmo
-# comando é feito pelo ia-skills.ps1.
+# comando é feito pelo ai-skills.ps1.
 set -eo pipefail
 source "$(dirname "$0")/../lib/comum.sh"
 
 ajuda() {
   cat <<EOF
-${C_NEG}Uso:${C_RESET} ia-skills instalar [opções]
+${C_NEG}Uso:${C_RESET} ai-skills instalar [opções]
 
 Verifica cada skill do banco e instala para os agentes da máquina.
 
@@ -15,13 +15,12 @@ Verifica cada skill do banco e instala para os agentes da máquina.
                               claude → ~/.claude/skills  (Claude Code)
                               agents → ~/.agents/skills  (Codex, Cursor, OpenCode,
                                        Gemini CLI, Copilot e outros)
-  --pacotes=a,b             Só esses pacotes (padrão: todos). Veja ia-skills info
+  --pacotes=a,b             Só esses pacotes (padrão: todos). Veja ai-skills info
   --skills=a,b              Só essas skills, de qualquer pacote (ex.: tdd,grill-me)
   --extras                  Inclui as skills misc e in-progress do Matt Pocock
   --modo=link|copia         link (padrão): aponta para o banco, então
-                            ia-skills atualizar já atualiza tudo. copia: cópia independente.
-  --forcar                  Substitui skills com o mesmo nome que não vieram
-                            daqui (o original vai para ~/.ia-skills/backup/)
+                            ai-skills atualizar já atualiza tudo. copia: cópia independente.
+  --forcar                  Instala mesmo se a verificação encontrar problemas
   --apenas-verificar        Só verifica, não instala nada
   --oficial                 Depois de instalar, mostra os instaladores oficiais
                             que adicionam hooks (Impeccable, Ponytail, Hallmark)
@@ -83,7 +82,7 @@ if [ -n "$SKILLS_FILTRO" ]; then
   for s in $(echo "$SKILLS_FILTRO" | tr ',' ' '); do
     achou=0
     for id in "${IDS[@]}"; do listar_skills "$id" 1 | grep "/$s\$" >/dev/null && achou=1; done
-    [ "$achou" = 1 ] || erro_fatal "skill desconhecida: $s (veja ia-skills info --todos)"
+    [ "$achou" = 1 ] || erro_fatal "skill desconhecida: $s (veja ai-skills info --todos)"
   done
   # Só os pacotes que têm alguma das skills pedidas.
   filtrados=()
@@ -116,7 +115,7 @@ for id in "${IDS[@]}"; do
   printf '\n  %s%s%s %s(%s)%s\n' "$C_CIANO" "$NOME" "$C_RESET" "$C_DIM" "$id" "$C_RESET"
   SKILLS=()
   while IFS= read -r d; do [ -n "$d" ] && SKILLS+=("$d"); done < <(skills_do_pacote "$id" "$EXTRAS_ON")
-  if [ ${#SKILLS[@]} -eq 0 ]; then falha "nenhuma skill encontrada (rode ia-skills sincronizar $id)"; ERROS=$((ERROS + 1)); continue; fi
+  if [ ${#SKILLS[@]} -eq 0 ]; then falha "nenhuma skill encontrada (rode ai-skills sincronizar $id)"; ERROS=$((ERROS + 1)); continue; fi
   boas=0
   for d in "${SKILLS[@]}"; do
     TOTAL=$((TOTAL + 1))
@@ -147,7 +146,7 @@ done
 if [ "$ERROS" -gt 0 ]; then
   printf '\n%s%d problema(s) encontrado(s).%s ' "$C_VERMELHO" "$ERROS" "$C_RESET"
   if [ "$SO_VERIFICAR" = 1 ] || [ "$FORCAR" = 0 ]; then
-    echo "Nada foi instalado. Corrija, rode ia-skills sincronizar, ou use --forcar."; exit 1
+    echo "Nada foi instalado. Corrija, rode ai-skills sincronizar, ou use --forcar."; exit 1
   fi
   echo "Continuando por causa de --forcar."
 else
@@ -160,7 +159,6 @@ titulo "3. Instalação ($MODO) para: ${LISTA_AGENTES[*]}"
 mkdir -p "$ESTADO_DIR"
 touch "$MANIFESTO"
 registrar() { grep -qxF "$1" "$MANIFESTO" || echo "$1" >> "$MANIFESTO"; }
-PULADAS=()
 
 for agente in "${LISTA_AGENTES[@]}"; do
   pasta="$(pasta_agente "$agente")"
@@ -171,31 +169,24 @@ for agente in "${LISTA_AGENTES[@]}"; do
       [ -n "$d" ] || continue
       nome="$(basename "$d")"
       origem="$(origem_para_agente "$id" "$d" "$agente")"
-      if colocar "$origem" "$pasta/$nome" "$MODO" "$FORCAR"; then
-        registrar "$pasta/$nome"; instaladas=$((instaladas + 1))
-      else
-        PULADAS+=("$pasta/$nome")
-      fi
+      colocar "$origem" "$pasta/$nome" "$MODO"
+      registrar "$pasta/$nome"; instaladas=$((instaladas + 1))
     done < <(skills_do_pacote "$id" "$EXTRAS_ON")
     # Subagentes (ex.: Impeccable): só existem no formato do Claude Code,
     # e só entram quando o pacote foi pedido inteiro.
     if [ "$agente" = claude ] && [ -d "$PACOTES_DIR/$id/claude-agents" ] && [ -z "$SKILLS_FILTRO" ]; then
       for ag in "$PACOTES_DIR/$id/claude-agents"/*.md; do
         alvo="$HOME/.claude/agents/$(basename "$ag")"
-        if colocar "$ag" "$alvo" "$MODO" "$FORCAR"; then registrar "$alvo"; else PULADAS+=("$alvo"); fi
+        colocar "$ag" "$alvo" "$MODO"; registrar "$alvo"
       done
     fi
   done
   ok "$instaladas skill(s) em $pasta"
 done
 
-if [ ${#PULADAS[@]} -gt 0 ]; then
-  aviso "${#PULADAS[@]} item(ns) já existiam e não vieram deste banco; mantidos:"
-  for p in "${PULADAS[@]}"; do printf '      %s\n' "$p"; done
-  printf '    Use --forcar para substituir (com backup).\n'
-fi
+mostrar_assumidas
 
-# Guarda as opções para o `ia-skills atualizar` reinstalar do mesmo jeito
+# Guarda as opções para o `ai-skills atualizar` reinstalar do mesmo jeito
 # (sem --forcar e --oficial, que valem só uma vez).
 for arg in "$@"; do
   case "$arg" in --forcar|--oficial) ;; *) printf '%s\n' "$arg" ;; esac
@@ -204,9 +195,9 @@ done > "$ESTADO_DIR/ultima-instalacao"
 # ----------------------------------------------------------------- resumo
 titulo "Pronto"
 if tem_comando_ia_skills; then
-  CMD_INICIAR="cd /caminho/do/projeto && ia-skills iniciar"; CMD_INFO="ia-skills info"
+  CMD_INICIAR="cd /caminho/do/projeto && ai-skills iniciar"; CMD_INFO="ai-skills info"
 else
-  CMD_INICIAR="$BANCO/bin/ia-skills iniciar /caminho/do/projeto"; CMD_INFO="$BANCO/bin/ia-skills info"
+  CMD_INICIAR="$BANCO/bin/ai-skills iniciar /caminho/do/projeto"; CMD_INFO="$BANCO/bin/ai-skills info"
 fi
 cat <<EOF
   Reinicie o agente para ele carregar as skills.
@@ -225,7 +216,7 @@ if [ "$OFICIAL" = 1 ]; then
   ${C_CIANO}Impeccable${C_RESET}: hook que roda o detector de slop em cada arquivo de UI editado.
       O instalador oficial traz a própria cópia da skill. Para não ter duas,
       tire a do banco primeiro e depois rode o oficial na raiz do projeto:
-        ia-skills instalar --remover && ia-skills instalar --pacotes=cloudflare,hallmark,ponytail,mattpocock
+        ai-skills instalar --remover && ai-skills instalar --pacotes=cloudflare,hallmark,ponytail,mattpocock
         npx impeccable install
 
   ${C_CIANO}Ponytail${C_RESET}: níveis persistentes e a "band" de custo no Claude Code.
@@ -233,7 +224,7 @@ if [ "$OFICIAL" = 1 ]; then
         /plugin marketplace add DietrichGebert/ponytail
         /plugin install ponytail@ponytail
       Depois tire a cópia do banco para não ter as skills em dobro:
-        ia-skills instalar --remover && ia-skills instalar --pacotes=cloudflare,hallmark,impeccable,mattpocock
+        ai-skills instalar --remover && ai-skills instalar --pacotes=cloudflare,hallmark,impeccable,mattpocock
 
   ${C_CIANO}Hallmark${C_RESET}: checagem do Floor a cada edição no Claude Code.
       node "$PACOTES_DIR/hallmark/skills/hallmark/scripts/install-hook.mjs" --global

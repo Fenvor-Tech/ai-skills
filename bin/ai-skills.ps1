@@ -1,8 +1,8 @@
-﻿# ia-skills.ps1 — comando do banco de skills no Windows.
+﻿# ai-skills.ps1 — comando do banco de skills no Windows.
 # Usa só o PowerShell 5.1 que já vem no Windows 10 e 11 (e funciona no PowerShell 7).
-# Chamado pelo ia-skills.cmd que o instalar.ps1 cria em %USERPROFILE%\.ia-skills\bin.
-# Num clone do repositório: powershell -ExecutionPolicy Bypass -File bin\ia-skills.ps1 <comando>.
-# Faz o mesmo que a versão bash (bin/ia-skills e comandos/), lendo os mesmos dados:
+# Chamado pelo ai-skills.cmd que o instalar.ps1 cria em %USERPROFILE%\.ai-skills\bin.
+# Num clone do repositório: powershell -ExecutionPolicy Bypass -File bin\ai-skills.ps1 <comando>.
+# Faz o mesmo que a versão bash (bin/ai-skills e comandos/), lendo os mesmos dados:
 # pacote.conf, info.txt, modelos\agents-cabecalho.md, modelos\sobreposicoes.txt.
 
 $ErrorActionPreference = 'Stop'
@@ -10,9 +10,12 @@ Set-StrictMode -Off
 
 $Banco = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)   # bin\ -> raiz
 $PacotesDir = Join-Path $Banco 'pacotes'
-if ($env:IA_SKILLS_HOME) { $Estado = $env:IA_SKILLS_HOME } else { $Estado = Join-Path $HOME '.ia-skills' }
+if ($env:AI_SKILLS_HOME) { $Estado = $env:AI_SKILLS_HOME } else { $Estado = Join-Path $HOME '.ai-skills' }
 $Manifesto = Join-Path $Estado 'instalado.txt'
-$Marcador = '.ia-skills-origem'
+$Marcador = '.ai-skills-origem'
+$MarcadorAntigo = '.ia-skills-origem'   # nome de antes da troca ia -> ai
+$script:Assumidas = @()
+$script:BackupExec = ''
 $EhWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($IsWindows -eq $true)
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 try { [Console]::OutputEncoding = $Utf8 } catch {}
@@ -176,9 +179,12 @@ function Eh-Nosso($p) {
   if (-not $i) { return $false }
   if ($i.LinkType) {
     $alvo = [string](@($i.Target)[0])
-    return $alvo.ToLowerInvariant().StartsWith($Banco.ToLowerInvariant())
+    # Também os links da instalação antiga, de antes da troca ia -> ai.
+    return ($alvo.ToLowerInvariant().StartsWith($Banco.ToLowerInvariant()) -or ($alvo -match '[\\/]\.ia-skills[\\/]banco[\\/]'))
   }
-  (Test-Path -LiteralPath (Juntar $p $Marcador)) -or (Test-Path -LiteralPath (Marcador-De-Arquivo $p))
+  $antigo = Juntar (Split-Path -Parent $p) ('.' + (Split-Path -Leaf $p) + $MarcadorAntigo)
+  (Test-Path -LiteralPath (Juntar $p $Marcador)) -or (Test-Path -LiteralPath (Marcador-De-Arquivo $p)) -or
+    (Test-Path -LiteralPath (Juntar $p $MarcadorAntigo)) -or (Test-Path -LiteralPath $antigo)
 }
 
 function Apagar-Nosso($p) {
@@ -189,25 +195,35 @@ function Apagar-Nosso($p) {
   } elseif ($i) {
     Remove-Item -LiteralPath $p -Recurse -Force
   }
-  $m = Marcador-De-Arquivo $p
-  if (Test-Path -LiteralPath $m) { Remove-Item -LiteralPath $m -Force }
+  $antigo = Juntar (Split-Path -Parent $p) ('.' + (Split-Path -Leaf $p) + $MarcadorAntigo)
+  foreach ($m in (Marcador-De-Arquivo $p), $antigo) { if (Test-Path -LiteralPath $m) { Remove-Item -LiteralPath $m -Force } }
 }
 
-# Coloca origem em destino (link ou cópia). Devolve $true instalado, $false pulado.
-function Colocar($origem, $destino, $modo, [bool]$forcar) {
+function Mostrar-Assumidas {
+  if (-not $script:Assumidas.Count) { return }
+  Aviso "$($script:Assumidas.Count) item(ns) já existiam por fora do banco e foram assumidos por ele:"
+  $script:Assumidas | ForEach-Object { Write-Host "      $_" }
+  Write-Host "    As versões anteriores estão em $($script:BackupExec)"
+}
+
+# Coloca origem em destino (link ou cópia).
+# Uma skill de mesmo nome que não veio do banco (instalador oficial, cópia manual)
+# é assumida: a original vai para o backup, com o caminho completo, e entra a do banco.
+function Colocar($origem, $destino, $modo) {
   $pai = Split-Path -Parent $destino
   if (-not (Test-Path -LiteralPath $pai)) { New-Item -ItemType Directory -Force -Path $pai | Out-Null }
   if (Existe $destino) {
     if (Eh-Nosso $destino) { Apagar-Nosso $destino }
-    elseif ($forcar) {
-      $bkp = Juntar (Juntar $Estado 'backup') (Get-Date -Format 'yyyyMMdd-HHmmss')
+    else {
+      if (-not $script:BackupExec) { $script:BackupExec = Juntar (Juntar $Estado 'backup') (Get-Date -Format 'yyyyMMdd-HHmmss') }
+      $bkp = Juntar $script:BackupExec ($pai -replace '^([A-Za-z]):', '$1')
       New-Item -ItemType Directory -Force -Path $bkp | Out-Null
       Move-Item -LiteralPath $destino -Destination $bkp
-      Aviso "existente movido para $bkp"
-    } else { return $false }
+      $script:Assumidas += $destino
+    }
   }
   $ehPasta = Test-Path -LiteralPath $origem -PathType Container
-  $rel = 'ia-skills ' + $origem.Substring($Banco.Length + 1).Replace('\', '/')
+  $rel = 'ai-skills ' + $origem.Substring($Banco.Length + 1).Replace('\', '/')
   if ($modo -eq 'link' -and $ehPasta) {
     # Junction no Windows: não precisa de administrador nem do Modo de Desenvolvedor.
     if ($EhWindows) { New-Item -ItemType Junction -Path $destino -Target $origem | Out-Null }
@@ -237,7 +253,7 @@ function Pacotes-Instalados {
     foreach ($d in (Listar-Skills $id $true)) { if (Instalada (Split-Path -Leaf $d)) { $id; break } }
   })
 }
-function Tem-Comando { Test-Path -LiteralPath (Juntar (Juntar $Estado 'bin') 'ia-skills.cmd') }
+function Tem-Comando { Test-Path -LiteralPath (Juntar (Juntar $Estado 'bin') 'ai-skills.cmd') }
 
 # Lê --chave=valor e --flag de uma lista de argumentos.
 function Opcoes($lista, $validas) {
@@ -248,7 +264,7 @@ function Opcoes($lista, $validas) {
     elseif ($a -match '^-') { Write-Host "opção desconhecida: $a"; exit 2 }
     else { $o.posicionais += $a }
   }
-  foreach ($k in @($o.Keys)) { if ($k -ne 'posicionais' -and $validas -notcontains $k) { Write-Host "opção desconhecida: --$k (veja: ia-skills <comando> --help)"; exit 2 } }
+  foreach ($k in @($o.Keys)) { if ($k -ne 'posicionais' -and $validas -notcontains $k) { Write-Host "opção desconhecida: --$k (veja: ai-skills <comando> --help)"; exit 2 } }
   $o
 }
 
@@ -257,7 +273,7 @@ function Cmd-Instalar($lista) {
   $o = Opcoes $lista @('agentes', 'pacotes', 'skills', 'extras', 'modo', 'forcar', 'apenas-verificar', 'oficial', 'remover', 'help')
   if ($o.help) {
     Write-Host @'
-Uso: ia-skills instalar [opções]
+Uso: ai-skills instalar [opções]
 
   --agentes=claude,agents   Para onde instalar (padrão: detecta)
                               claude -> %USERPROFILE%\.claude\skills (Claude Code)
@@ -265,8 +281,8 @@ Uso: ia-skills instalar [opções]
   --pacotes=a,b             Só esses pacotes (padrão: todos)
   --skills=a,b              Só essas skills, de qualquer pacote
   --extras                  Inclui as skills misc e in-progress do Matt Pocock
-  --modo=link|copia         link (padrão, junction): ia-skills atualizar já atualiza tudo
-  --forcar                  Substitui skills de mesmo nome que não vieram daqui (com backup)
+  --modo=link|copia         link (padrão, junction): ai-skills atualizar já atualiza tudo
+  --forcar                  Instala mesmo se a verificação encontrar problemas
   --apenas-verificar        Só verifica
   --oficial                 Mostra os instaladores oficiais que adicionam hooks
   --remover                 Desinstala o que o banco instalou
@@ -299,7 +315,7 @@ Uso: ia-skills instalar [opções]
     foreach ($s in $filtro) {
       $achou = $false
       foreach ($id in $ids) { if ((Nomes-Skills $id $true) -contains $s) { $achou = $true } }
-      if (-not $achou) { Fatal "skill desconhecida: $s (veja ia-skills info --todos)" }
+      if (-not $achou) { Fatal "skill desconhecida: $s (veja ai-skills info --todos)" }
     }
     $ids = @($ids | Where-Object { $i = $_; @(Nomes-Skills $i $true | Where-Object { $filtro -contains $_ }).Count -gt 0 })
   }
@@ -353,50 +369,46 @@ Uso: ia-skills instalar [opções]
   Titulo "3. Instalação ($modo) para: $($agentes -join ' ')"
   New-Item -ItemType Directory -Force -Path $Estado | Out-Null
   $registro = @(); if (Test-Path -LiteralPath $Manifesto) { $registro = @(Ler-Linhas $Manifesto) }
-  $puladas = @()
   foreach ($agente in $agentes) {
     $pasta = Pasta-Agente $agente
     $n = 0
     foreach ($id in $ids) {
       foreach ($d in (Skills-Do-Pacote $id)) {
         $dest = Juntar $pasta (Split-Path -Leaf $d)
-        if (Colocar (Origem-Para-Agente $id $d $agente) $dest $modo $forcar) { $n++; if ($registro -notcontains $dest) { $registro += $dest } }
-        else { $puladas += $dest }
+        Colocar (Origem-Para-Agente $id $d $agente) $dest $modo | Out-Null
+        $n++; if ($registro -notcontains $dest) { $registro += $dest }
       }
       $ag = Juntar (Juntar $PacotesDir $id) 'claude-agents'
       if ($agente -eq 'claude' -and (Test-Path -LiteralPath $ag) -and -not $filtro.Count) {
         foreach ($f in (Get-ChildItem -LiteralPath $ag -Filter '*.md' -File)) {
           $dest = Juntar (Juntar (Juntar $HOME '.claude') 'agents') $f.Name
-          if (Colocar $f.FullName $dest $modo $forcar) { if ($registro -notcontains $dest) { $registro += $dest } } else { $puladas += $dest }
+          Colocar $f.FullName $dest $modo | Out-Null
+          if ($registro -notcontains $dest) { $registro += $dest }
         }
       }
     }
     Ok "$n skill(s) em $pasta"
   }
   Gravar-Texto $Manifesto (($registro -join "`n") + "`n")
-  if ($puladas.Count) {
-    Aviso "$($puladas.Count) item(ns) já existiam e não vieram deste banco; mantidos:"
-    $puladas | ForEach-Object { Write-Host "      $_" }
-    Write-Host '    Use --forcar para substituir (com backup).'
-  }
+  Mostrar-Assumidas
   $guardar = @($lista | Where-Object { $_ -ne '--forcar' -and $_ -ne '--oficial' })
   Gravar-Texto (Juntar $Estado 'ultima-instalacao') (($guardar -join "`n") + "`n")
 
   Titulo 'Pronto'
   Write-Host '  Reinicie o agente para ele carregar as skills.'
-  Write-Host '  Próximo passo, em cada projeto:  ' -NoNewline; Write-Host 'cd C:\caminho\do\projeto  e depois  ia-skills iniciar' -ForegroundColor White
-  Write-Host '  Ver os comandos de cada skill:    ' -NoNewline; Write-Host 'ia-skills info' -ForegroundColor White
+  Write-Host '  Próximo passo, em cada projeto:  ' -NoNewline; Write-Host 'cd C:\caminho\do\projeto  e depois  ai-skills iniciar' -ForegroundColor White
+  Write-Host '  Ver os comandos de cada skill:    ' -NoNewline; Write-Host 'ai-skills info' -ForegroundColor White
   if ($modo -eq 'link') { Write-Host "  As skills apontam para $Banco; não mova essa pasta." -ForegroundColor DarkGray }
   if ($o.oficial) {
     Titulo 'Instaladores oficiais (opcionais, adicionam hooks)'
     Write-Host @'
   Impeccable: hook do detector de slop. Tire a cópia do banco e rode o oficial na raiz do projeto:
-      ia-skills instalar --remover ; ia-skills instalar --pacotes=cloudflare,hallmark,ponytail,mattpocock
+      ai-skills instalar --remover ; ai-skills instalar --pacotes=cloudflare,hallmark,ponytail,mattpocock
       npx impeccable install
   Ponytail: níveis persistentes e a "band" no Claude Code. No Claude Code, em dois prompts:
       /plugin marketplace add DietrichGebert/ponytail
       /plugin install ponytail@ponytail
-    Depois: ia-skills instalar --remover ; ia-skills instalar --pacotes=cloudflare,hallmark,impeccable,mattpocock
+    Depois: ai-skills instalar --remover ; ai-skills instalar --pacotes=cloudflare,hallmark,impeccable,mattpocock
 '@
     $hook = Juntar (Juntar (Juntar (Juntar (Juntar $PacotesDir 'hallmark') 'skills') 'hallmark') 'scripts') 'install-hook.mjs'
     Write-Host "  Hallmark: node `"$hook`" --global"
@@ -404,8 +416,8 @@ Uso: ia-skills instalar [opções]
 }
 
 # ================================================================= iniciar
-$Ini = '<!-- ia-skills:inicio · gerado pelo banco ia-skills; edite fora deste bloco -->'
-$Fim = '<!-- ia-skills:fim -->'
+$Ini = '<!-- ai-skills:inicio · gerado pelo banco ai-skills; edite fora deste bloco -->'
+$Fim = '<!-- ai-skills:fim -->'
 
 # Troca o bloco gerenciado de um arquivo ($conteudo vazio = remove). Mantém o fim de linha do arquivo.
 function Escrever-Bloco($arq, $conteudo) {
@@ -418,8 +430,8 @@ function Escrever-Bloco($arq, $conteudo) {
   }
   $novo = @(); $pulando = $false; $achou = $false
   foreach ($l in $linhas) {
-    if ($l -like '*ia-skills:inicio*') { $pulando = $true; $achou = $true; if ($conteudo) { $novo += ($conteudo -split "`n") }; continue }
-    if ($pulando -and $l -like '*ia-skills:fim*') { $pulando = $false; continue }
+    if ($l -match '(ai|ia)-skills:inicio') { $pulando = $true; $achou = $true; if ($conteudo) { $novo += ($conteudo -split "`n") }; continue }
+    if ($pulando -and $l -match '(ai|ia)-skills:fim') { $pulando = $false; continue }
     if (-not $pulando) { $novo += $l }
   }
   if (-not $achou) {
@@ -472,7 +484,7 @@ function Cmd-Iniciar($lista) {
   $o = Opcoes $lista @('pacotes', 'local', 'agentes', 'extras', 'sem-regras-ponytail', 'sem-regras', 'remover', 'help')
   if ($o.help) {
     Write-Host @'
-Uso: ia-skills iniciar [caminho-do-projeto] [opções]
+Uso: ai-skills iniciar [caminho-do-projeto] [opções]
 
 Prepara o projeto: bloco no AGENTS.md (mapa das skills e regras do Ponytail),
 CLAUDE.md importando o AGENTS.md, .gitignore do Impeccable e a lista do que rodar
@@ -491,7 +503,7 @@ no agente. Sem caminho, usa a pasta atual. Rodar de novo atualiza sem duplicar.
   if ($o.posicionais.Count) { $proj = $o.posicionais[0] } else { $proj = (Get-Location).Path }
   if (-not (Test-Path -LiteralPath $proj -PathType Container)) { Fatal "pasta não existe: $proj" }
   $proj = (Resolve-Path -LiteralPath $proj).Path.TrimEnd('\', '/')
-  if ($proj -eq $Banco) { Fatal 'esta é a pasta do banco. Entre na pasta do projeto (cd C:\caminho\do\projeto) e rode ia-skills iniciar' }
+  if ($proj -eq $Banco) { Fatal 'esta é a pasta do banco. Entre na pasta do projeto (cd C:\caminho\do\projeto) e rode ai-skills iniciar' }
   if ($proj -eq $HOME.TrimEnd('\', '/')) { Fatal 'esta é a sua pasta pessoal, não um projeto. Entre na pasta do projeto: cd C:\caminho\do\projeto' }
   $local = [bool]$o.local
   $comRegras = -not ($o.'sem-regras-ponytail' -or $o.'sem-regras')
@@ -506,7 +518,7 @@ no agente. Sem caminho, usa a pasta atual. Rodar de novo atualiza sem duplicar.
     Titulo 'Desfazendo'
     foreach ($arq in 'AGENTS.md', 'CLAUDE.md') {
       $p = Juntar $proj $arq
-      if ((Test-Path -LiteralPath $p) -and ((Ler-Texto $p) -like '*ia-skills:inicio*')) { Escrever-Bloco $p ''; Ok "bloco removido de $arq" }
+      if ((Test-Path -LiteralPath $p) -and ((Ler-Texto $p) -match '(ai|ia)-skills:inicio')) { Escrever-Bloco $p ''; Ok "bloco removido de $arq" }
     }
     $n = 0
     foreach ($b in @('.claude', 'skills'), @('.agents', 'skills'), @('.claude', 'agents')) {
@@ -533,33 +545,35 @@ no agente. Sem caminho, usa a pasta atual. Rodar de novo atualiza sem duplicar.
       $n = 0
       foreach ($id in $ids) {
         foreach ($d in (Listar-Skills $id ([bool]$o.extras))) {
-          if (Colocar (Origem-Para-Agente $id $d $agente) (Juntar $pasta (Split-Path -Leaf $d)) 'copia' $false) { $n++ }
-          else { Aviso "já existe e não veio do banco: $(Split-Path -Leaf $d)" }
+          Colocar (Origem-Para-Agente $id $d $agente) (Juntar $pasta (Split-Path -Leaf $d)) 'copia' | Out-Null; $n++
         }
         $ag = Juntar (Juntar $PacotesDir $id) 'claude-agents'
         if ($agente -eq 'claude' -and (Test-Path -LiteralPath $ag)) {
-          foreach ($f in (Get-ChildItem -LiteralPath $ag -Filter '*.md' -File)) { Colocar $f.FullName (Juntar (Juntar (Juntar $proj '.claude') 'agents') $f.Name) 'copia' $false | Out-Null }
+          foreach ($f in (Get-ChildItem -LiteralPath $ag -Filter '*.md' -File)) { Colocar $f.FullName (Juntar (Juntar (Juntar $proj '.claude') 'agents') $f.Name) 'copia' | Out-Null }
         }
       }
       Ok "$n skill(s) em $pasta"
     }
+    Mostrar-Assumidas
   } else {
     Titulo '1. Conferindo a instalação'
     $faltando = @()
     foreach ($id in $ids) { foreach ($d in (Listar-Skills $id $false)) { if (-not (Instalada (Split-Path -Leaf $d))) { $faltando += (Split-Path -Leaf $d) } } }
     if (-not $faltando.Count) { Ok 'todas as skills escolhidas estão instaladas' }
-    else { Aviso "não instaladas: $($faltando -join ' ')"; Aviso 'rode ia-skills instalar, ou use --local para copiá-las para o projeto' }
+    else { Aviso "não instaladas: $($faltando -join ' ')"; Aviso 'rode ai-skills instalar, ou use --local para copiá-las para o projeto' }
   }
 
   Titulo '2. AGENTS.md e CLAUDE.md'
   $agentsMd = Juntar $proj 'AGENTS.md'
-  $jaTinha = (Test-Path -LiteralPath $agentsMd) -and ((Ler-Texto $agentsMd) -like '*ia-skills:inicio*')
+  $jaTinha = (Test-Path -LiteralPath $agentsMd) -and ((Ler-Texto $agentsMd) -match '(ai|ia)-skills:inicio')
   Escrever-Bloco $agentsMd (Gerar-Bloco $ids $comRegras)
   if ($jaTinha) { Ok 'AGENTS.md: bloco atualizado' } else { Ok 'AGENTS.md: bloco adicionado' }
   $claudeMd = Juntar $proj 'CLAUDE.md'
   $importa = $false
   if (Test-Path -LiteralPath $claudeMd) {
-    foreach ($l in (Ler-Linhas $claudeMd)) { if ($l -notlike '*ia-skills:*' -and $l -match '^@(\./)?AGENTS\.md\s*$') { $importa = $true } }
+    foreach ($l in (Ler-Linhas $claudeMd)) { if ($l -notlike '*ai-skills:*' -and $l -match '^@(\./)?AGENTS\.md\s*$') { $importa = $true } }
+    # Um bloco com o marcador antigo (ia-skills) é sempre reescrito com o novo.
+    if ((Ler-Texto $claudeMd) -like '*ia-skills:inicio*') { $importa = $false }
   }
   if ($importa) { Ok 'CLAUDE.md já importa o AGENTS.md' }
   else { Escrever-Bloco $claudeMd "$Ini`n@AGENTS.md`n$Fim"; Ok 'CLAUDE.md: importa @AGENTS.md' }
@@ -593,7 +607,7 @@ no agente. Sem caminho, usa a pasta atual. Rodar de novo atualiza sem duplicar.
   if ($passo -eq 1) { Write-Host '  (nada a configurar)' }
   $prontos = @(foreach ($id in $ids) { Conf $id 'PRONTO' })
   if ($prontos.Count) { Write-Host ''; Write-Host '  Já funcionam sem configurar:' -ForegroundColor White; $prontos | ForEach-Object { Write-Host "    • $_" } }
-  Write-Host ''; Write-Host '  Ver todos os comandos: ' -NoNewline; Write-Host 'ia-skills info' -ForegroundColor White
+  Write-Host ''; Write-Host '  Ver todos os comandos: ' -NoNewline; Write-Host 'ai-skills info' -ForegroundColor White
 }
 
 # ==================================================================== info
@@ -635,7 +649,7 @@ function Info-Detalhe($id) {
 function Cmd-Info($lista) {
   $alvo = ''; if ($lista.Count) { $alvo = $lista[0] }
   if ($alvo -eq '-h' -or $alvo -eq '--help') {
-    Write-Host "Uso: ia-skills info [pacote | skill | --todos]"; return
+    Write-Host "Uso: ai-skills info [pacote | skill | --todos]"; return
   }
   if (-not $alvo) {
     Write-Host "Banco de skills · $Banco" -ForegroundColor White
@@ -656,8 +670,8 @@ function Cmd-Info($lista) {
       if ($linha) { Write-Host ('  ' + ''.PadRight(13) + $linha.Trim()) -ForegroundColor DarkGray }
     }
     Write-Host ''
-    Write-Host '  Detalhes e comandos:  ' -NoNewline; Write-Host 'ia-skills info <pacote>' -ForegroundColor White -NoNewline; Write-Host '   (ex.: ia-skills info cloudflare)'
-    Write-Host '  Tudo de uma vez:      ' -NoNewline; Write-Host 'ia-skills info --todos' -ForegroundColor White
+    Write-Host '  Detalhes e comandos:  ' -NoNewline; Write-Host 'ai-skills info <pacote>' -ForegroundColor White -NoNewline; Write-Host '   (ex.: ai-skills info cloudflare)'
+    Write-Host '  Tudo de uma vez:      ' -NoNewline; Write-Host 'ai-skills info --todos' -ForegroundColor White
     Write-Host '  Claude Code, Cursor e OpenCode usam /skill; Codex usa $skill.'
     return
   }
@@ -667,12 +681,12 @@ function Cmd-Info($lista) {
   foreach ($id in (Listar-Pacotes)) {
     if ((Nomes-Skills $id $true) -contains $alvo) { Write-Host "$alvo faz parte do pacote $id." -ForegroundColor White; Info-Detalhe $id; return }
   }
-  Fatal "não encontrei pacote ou skill '$alvo'. Veja ia-skills info"
+  Fatal "não encontrei pacote ou skill '$alvo'. Veja ai-skills info"
 }
 
 # ============================================================== dispatcher
 function Ajuda {
-  Write-Host 'Uso: ia-skills <comando> [opções]' -ForegroundColor White
+  Write-Host 'Uso: ai-skills <comando> [opções]' -ForegroundColor White
   Write-Host @"
 
   iniciar [projeto]     prepara o projeto; sem caminho, usa a pasta atual
@@ -695,7 +709,7 @@ switch ($cmd) {
   'info' { Cmd-Info $resto; break }
   'atualizar' {
     # Roda o instalador a partir do texto (não do arquivo): ele substitui esta pasta.
-    $env:IA_SKILLS_DIR = $Banco
+    $env:AI_SKILLS_DIR = $Banco
     $codigo = Ler-Texto (Juntar $Banco 'instalar.ps1')
     & ([scriptblock]::Create($codigo)) @resto
     break
@@ -703,11 +717,12 @@ switch ($cmd) {
   'remover' {
     Cmd-Instalar @('--remover')
     $bin = Juntar $Estado 'bin'
-    if (Test-Path -LiteralPath $bin) { Remove-Item -LiteralPath $bin -Recurse -Force; Ok 'comando ia-skills removido' }
+    if (Test-Path -LiteralPath $bin) { Remove-Item -LiteralPath $bin -Recurse -Force; Ok 'comando ai-skills removido' }
     if ($EhWindows) {
       $p = [Environment]::GetEnvironmentVariable('Path', 'User')
       if ($p) {
-        $novo = (@($p -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $bin }) -join ';')
+        $antigo = Juntar (Juntar $HOME '.ia-skills') 'bin'   # nome de antes da troca ia -> ai
+        $novo = (@($p -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $bin -and $_.TrimEnd('\') -ne $antigo }) -join ';')
         if ($novo -ne $p) { [Environment]::SetEnvironmentVariable('Path', $novo, 'User'); Ok 'PATH do usuário: entrada removida' }
       }
     }

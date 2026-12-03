@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# ia-skills — comando único do banco de skills (Linux e macOS).
-# O instalar.sh põe um link para este arquivo em ~/.ia-skills/bin, que entra no PATH.
-# Num clone do repositório: bin/ia-skills <comando>.
-# No Windows, o mesmo comando é o ia-skills.ps1 (chamado por ia-skills.cmd).
+# ai-skills — comando único do banco de skills (Linux e macOS).
+# O instalar.sh põe um link para este arquivo em ~/.ai-skills/bin, que entra no PATH.
+# Num clone do repositório: bin/ai-skills <comando>.
+# No Windows, o mesmo comando é o ai-skills.ps1 (chamado por ai-skills.cmd).
 set -eo pipefail
 
 # Acha a pasta real deste script, mesmo chamado por um link (sem readlink -f).
@@ -15,7 +15,7 @@ source "$(cd -P "$(dirname "$eu")/.." && pwd)/lib/comum.sh"   # define BANCO (a 
 
 ajuda() {
   cat <<EOF
-${C_NEG}Uso:${C_RESET} ia-skills <comando> [opções]
+${C_NEG}Uso:${C_RESET} ai-skills <comando> [opções]
 
   ${C_CIANO}iniciar${C_RESET} [projeto]     prepara o projeto; sem caminho, usa a pasta atual
   ${C_CIANO}info${C_RESET} [pacote|skill]   comandos e prompts de cada skill
@@ -28,13 +28,14 @@ Cada comando aceita --help. Banco em: $BANCO
 EOF
 }
 
-# Tira o bloco do PATH que o instalar.sh pôs nos arquivos de configuração do shell.
+# Tira o bloco do PATH que o instalar.sh pôs nos arquivos de configuração do shell
+# (também o do nome antigo, ia-skills).
 remover_path() {
   local f tmp
   for f in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile"; do
-    [ -f "$f" ] && grep -qF '# >>> ia-skills >>>' "$f" || continue
+    [ -f "$f" ] && grep -qE '# >>> (ai|ia)-skills >>>' "$f" || continue
     tmp="$(mktemp)"
-    awk '/# >>> ia-skills >>>/{p=1; next} /# <<< ia-skills <<</{p=0; next} !p' "$f" > "$tmp"
+    awk '/# >>> (ai|ia)-skills >>>/{p=1; next} /# <<< (ai|ia)-skills <<</{p=0; next} !p' "$f" > "$tmp"
     cat "$tmp" > "$f"; rm -f "$tmp"
     ok "PATH: linha removida de $f"
   done
@@ -51,15 +52,15 @@ case "$cmd" in
     # Roda o próprio instalador numa cópia temporária (ele substitui esta pasta).
     tmp="$(mktemp)"
     cp "$BANCO/instalar.sh" "$tmp"
-    IA_SKILLS_DIR="$BANCO" bash "$tmp" "$@"; rc=$?
+    AI_SKILLS_DIR="$BANCO" bash "$tmp" "$@"; rc=$?
     rm -f "$tmp"; exit $rc
     ;;
 
   remover)
     "$BANCO/comandos/instalar" --remover
-    if [ -L "$ESTADO_DIR/bin/ia-skills" ]; then
-      rm -f "$ESTADO_DIR/bin/ia-skills"; rmdir "$ESTADO_DIR/bin" 2>/dev/null || true
-      ok "comando ia-skills removido"
+    if [ -L "$ESTADO_DIR/bin/ai-skills" ]; then
+      rm -f "$ESTADO_DIR/bin/ai-skills"; rmdir "$ESTADO_DIR/bin" 2>/dev/null || true
+      ok "comando ai-skills removido"
     fi
     remover_path
     rm -f "$ESTADO_DIR/ultima-instalacao" "$ESTADO_DIR/origem"

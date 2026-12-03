@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# ia-skills info — mostra as skills do banco e os comandos/prompts de cada uma.
+# ai-skills info — mostra as skills do banco e os comandos/prompts de cada uma.
 set -eo pipefail
 source "$(dirname "$0")/../lib/comum.sh"
 
 ajuda() {
   cat <<EOF
-${C_NEG}Uso:${C_RESET} ia-skills info [pacote | skill | --todos]
+${C_NEG}Uso:${C_RESET} ai-skills info [pacote | skill | --todos]
 
-  ia-skills info            visão geral: pacotes, skills e status de instalação
-  ia-skills info <pacote>   comandos e prompts de um pacote (ex.: ia-skills info impeccable)
-  ia-skills info <skill>    acha o pacote de uma skill (ex.: ia-skills info tdd)
-  ia-skills info --todos    todos os pacotes em detalhe
+  ai-skills info            visão geral: pacotes, skills e status de instalação
+  ai-skills info <pacote>   comandos e prompts de um pacote (ex.: ai-skills info impeccable)
+  ai-skills info <skill>    acha o pacote de uma skill (ex.: ai-skills info tdd)
+  ai-skills info --todos    todos os pacotes em detalhe
 EOF
 }
 
@@ -79,8 +79,8 @@ visao_geral() {
   done
   cat <<EOF
 
-  Detalhes e comandos:  ${C_NEG}ia-skills info <pacote>${C_RESET}   (ex.: ia-skills info cloudflare)
-  Tudo de uma vez:      ${C_NEG}ia-skills info --todos${C_RESET}
+  Detalhes e comandos:  ${C_NEG}ai-skills info <pacote>${C_RESET}   (ex.: ai-skills info cloudflare)
+  Tudo de uma vez:      ${C_NEG}ai-skills info --todos${C_RESET}
   Claude Code, Cursor e OpenCode usam ${C_NEG}/skill${C_RESET}; Codex usa ${C_NEG}\$skill${C_RESET}.
 EOF
 }
@@ -99,6 +99,6 @@ case "${1:-}" in
         detalhe "$id"; exit 0
       fi
     done
-    erro_fatal "não encontrei pacote ou skill '$1'. Veja: ia-skills info"
+    erro_fatal "não encontrei pacote ou skill '$1'. Veja: ai-skills info"
     ;;
 esac

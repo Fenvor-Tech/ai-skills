@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ia-skills sincronizar — baixa a versão mais nova de cada repositório original e
+# ai-skills sincronizar — baixa a versão mais nova de cada repositório original e
 # atualiza as skills guardadas em pacotes/. Só as pastas listadas em COPIAR
 # (no pacote.conf) são substituídas; o resto da pasta (pacote.conf, info.txt...)
 # fica como está. Ferramenta de quem mantém o banco; precisa de git.
@@ -8,13 +8,13 @@ source "$(dirname "$0")/../lib/comum.sh"
 
 ajuda() {
   cat <<EOF
-Uso: ia-skills sincronizar [pacote ...]
+Uso: ai-skills sincronizar [pacote ...]
 
 Atualiza pacotes/ a partir dos repositórios originais (git clone --depth 1).
-Sem argumentos, sincroniza todos. Ex.: ia-skills sincronizar ponytail impeccable
+Sem argumentos, sincroniza todos. Ex.: ai-skills sincronizar ponytail impeccable
 
-Para quem mantém o banco: depois de sincronizar, rode ia-skills instalar --apenas-verificar
---apenas-verificar, faça commit e push. Os usuários recebem com: ia-skills atualizar
+Para quem mantém o banco: depois de sincronizar, rode ai-skills instalar --apenas-verificar
+--apenas-verificar, faça commit e push. Os usuários recebem com: ai-skills atualizar
 (No modo link, que é o padrão, as skills instaladas já apontam para cá.)
 EOF
 }
@@ -76,10 +76,10 @@ Conteúdo copiado (origem → destino):
 
 $(for par in "${COPIAR[@]}"; do echo "- \`${par%% -> *}\` → \`${par#* -> }\`"; done)
 
-Este pacote é uma cópia sem alterações. Para buscar de novo: \`ia-skills sincronizar $id\`.
+Este pacote é uma cópia sem alterações. Para buscar de novo: \`ai-skills sincronizar $id\`.
 EOF
   n="$(listar_skills "$id" 1 | wc -l | tr -d ' ')"
   ok "commit $(echo "$commit" | cut -c1-7) de $data · $n skill(s)"
 done
 
-printf "\nPronto. Rode %sia-skills instalar --apenas-verificar%s e depois faça commit.\n" "$C_NEG" "$C_RESET"
+printf "\nPronto. Rode %sai-skills instalar --apenas-verificar%s e depois faça commit.\n" "$C_NEG" "$C_RESET"
